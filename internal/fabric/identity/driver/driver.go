@@ -33,6 +33,10 @@ type Config interface {
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/signer_service.go -fake-name SignerService . SignerService
 type SignerService interface {
 	RegisterSigner(ctx context.Context, identity view.Identity, signer view.Signer, verifier view.Verifier) error
+	// RegisterEphemeralSigner registers a signer the service's deserializer can rebuild from
+	// identity, which the service may therefore evict; a signer the deserializer cannot
+	// rebuild goes to RegisterSigner. See sig.Service.RegisterEphemeralSigner.
+	RegisterEphemeralSigner(ctx context.Context, identity view.Identity, signer view.Signer, verifier view.Verifier) error
 	IsMe(ctx context.Context, id view.Identity) bool
 }
 

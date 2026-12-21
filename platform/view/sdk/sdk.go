@@ -23,6 +23,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/events/simple"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/id/kms/file"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/id/x509"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/sigconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/schema"
 	iviewservice "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice"
 	viewgrpcserver "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/grpc/server"
@@ -153,7 +154,8 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 
 		// Sig Service
 		c.Provide(newSigDeserializer),
-		c.Provide(sig.NewService),
+		c.Provide(newSigCacheSize),
+		c.Provide(newSigService),
 		c.Provide(
 			Identity[*sig.Service](),
 			dig.As(new(iviewservice.LocalIdentityChecker), new(viewgrpcserver.VerifierProvider), new(viewgrpcserver.SignerProvider), new(id.SigService)),
@@ -394,6 +396,16 @@ func (*Module) PostStart(_ context.Context, c *dig.Container) error {
 		logger.Debugf("Services installed:\n%s", visualize(c))
 	}
 	return nil
+}
+
+// newSigCacheSize reads fsc.sig.cache.size, which bounds the caches of every signature service
+// of the node.
+func newSigCacheSize(cs driver.ConfigService) (sigconfig.CacheSize, error) {
+	return sigconfig.CacheSizeFromConfig(cs)
+}
+
+func newSigService(deserializer driver.SigDeserializer, auditInfoKVS vstore.AuditInfoStore, signerKVS vstore.SignerInfoStore, size sigconfig.CacheSize) *sig.Service {
+	return sig.NewService(deserializer, auditInfoKVS, signerKVS, sig.WithCacheSize(int(size)))
 }
 
 // newSigDeserializer returns the node's signature deserializer with the x509 deserializer

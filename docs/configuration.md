@@ -287,6 +287,17 @@ fsc:
           # server's certificate needs no SANs.
           serverNameOverride: ""
 
+  # ------------------- Signature service -------------------------
+  sig:
+    cache:
+      # Bounds the signers, and the verifiers, each signature service of the node
+      # keeps in memory: the idemix pseudonyms it registers and the identities it
+      # deserializes. It rebuilds an evicted one from the key store or the
+      # identity; signers no deserializer can rebuild, such as x509 ones, are
+      # kept for good. If not specified, default is 10000. Must be >= 1: a size
+      # below 1 is rejected at startup.
+      size:
+
   # ------------------- KVS Configuration -------------------------
   # The node's internal key/value store: values stored as JSON in one namespace, cached in memory.
   kvs:

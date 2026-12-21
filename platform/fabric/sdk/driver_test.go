@@ -23,6 +23,7 @@ import (
 	fstore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/multiplexed"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/sigconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
@@ -32,6 +33,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
@@ -191,8 +193,10 @@ func TestNewFabricDriver(t *testing.T) {
 		AuditInfoKVS    vstore.AuditInfoStore
 		SignerKVS       vstore.SignerInfoStore
 		ChannelFactory  channelFactory
+		SigCacheSize    sigconfig.CacheSize
 	}{
 		MetricsProvider: &disabled.Provider{},
+		SigCacheSize:    sig.DefaultCacheSize,
 	})
 
 	require.Equal(t, fabric.DriverName, d.Name)

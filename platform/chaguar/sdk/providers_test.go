@@ -23,6 +23,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/identity"
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/sigconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/finality"
@@ -34,6 +35,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 )
@@ -101,8 +103,10 @@ func TestNewDriver(t *testing.T) {
 		SignerInfoStore vstore.SignerInfoStore
 		AuditInfoStore  vstore.AuditInfoStore
 		ChannelFactory  channelFactory
+		SigCacheSize    sigconfig.CacheSize
 	}{
 		MetricsProvider: &disabled.Provider{},
+		SigCacheSize:    sig.DefaultCacheSize,
 	})
 
 	require.Equal(t, chaguar.DriverName, d.Name)

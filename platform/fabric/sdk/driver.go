@@ -26,6 +26,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/multiplexed"
 	fvault "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/vault"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/sigconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -49,6 +50,7 @@ func newFabricDriver(in struct {
 	AuditInfoKVS    vstore.AuditInfoStore
 	SignerKVS       vstore.SignerInfoStore
 	ChannelFactory  channelFactory
+	SigCacheSize    sigconfig.CacheSize
 },
 ) fns.NamedDriver {
 	d := fns.NamedDriver{
@@ -63,6 +65,7 @@ func newFabricDriver(in struct {
 			in.SignerKVS,
 			in.AuditInfoKVS,
 			in.KVS,
+			int(in.SigCacheSize),
 		),
 	}
 	return d
