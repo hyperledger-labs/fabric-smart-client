@@ -35,8 +35,11 @@ type ChaincodeInvocation interface {
 	Endorse(ctx context.Context) (Envelope, error)
 
 	// Query evaluates the invocation on the endorsers and returns the payload of
-	// their response. It fails unless every endorser endorses the invocation and all
-	// return the same status, message and payload.
+	// their response. Every endorser that answers must endorse the invocation, and
+	// all answers must have the same status, message and payload. An endorser that
+	// cannot be reached, or returns no response, is left out if another endorser of
+	// its organization answers; peers named with WithEndorsersByConnConfig count as
+	// one organization. With WithMatchEndorsementPolicy every endorser must answer.
 	Query(ctx context.Context) ([]byte, error)
 
 	// Submit endorses the invocation, submits the transaction for ordering and waits

@@ -10,6 +10,7 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"fmt"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -26,6 +27,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/chaincode/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/discovery"
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/peerclient"
 	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
@@ -895,6 +897,79 @@ func TestInvoke_EndorseQuerySubmit(t *testing.T) {
 		require.ErrorContains(t, err, "proposal response was not successful, error code 0")
 		require.Empty(t, txID)
 		require.Nil(t, res)
+	})
+}
+
+// TestInvoke_QueryToleratesUnreachablePeers checks that a query succeeds while one
+// of its peers cannot be reached, and that an endorsement, or a query that has to
+// match the endorsement policy, still fails.
+func TestInvoke_QueryToleratesUnreachablePeers(t *testing.T) {
+	t.Parallel()
+
+	down := errors.New("peer down")
+	// setup sends the invocation to localhost:7052, which fails with down when
+	// dialled or when sent the proposal, and to localhost:7051, which answers.
+	setup := func(t *testing.T, failDial bool) (*invokeTestFixture, *chaincode.Invoke) {
+		t.Helper()
+		fix := setupInvokeTest(t)
+		up := &mock.PeerClient{}
+		up.AddressReturns("localhost:7051")
+		up.EndorserClientReturns(fix.EndorserClient, nil)
+		unreachable := &mock.PeerClient{}
+		unreachable.AddressReturns("localhost:7052")
+		if failDial {
+			unreachable.EndorserClientReturns(nil, down)
+		} else {
+			ec := &mock.EndorserClient{}
+			ec.ProcessProposalReturns(nil, down)
+			unreachable.EndorserClientReturns(ec, nil)
+		}
+		fix.Services.PeerClientCalls(func(c grpcconn.ConnectionConfig) (peerclient.PeerClient, error) {
+			if c.Address == "localhost:7052" {
+				return unreachable, nil
+			}
+			return up, nil
+		})
+		inv := chaincode.NewInvoke(fix.Chaincode, "my-func", "arg1")
+		inv.WithSignerIdentity(view.Identity("user1"))
+		inv.WithEndorsersByConnConfig(
+			&grpcconn.ConnectionConfig{Address: "localhost:7052"},
+			&grpcconn.ConnectionConfig{Address: "localhost:7051"},
+		)
+		return fix, inv
+	}
+
+	for _, failDial := range []bool{false, true} {
+		t.Run(fmt.Sprintf("query succeeds, dial fails %v", failDial), func(t *testing.T) {
+			t.Parallel()
+			_, inv := setup(t, failDial)
+			res, err := inv.Query(t.Context())
+			require.NoError(t, err)
+			require.Equal(t, []byte("success-payload"), res)
+		})
+	}
+
+	t.Run("query fails when no peer answers", func(t *testing.T) {
+		t.Parallel()
+		fix, inv := setup(t, false)
+		fix.EndorserClient.ProcessProposalReturns(nil, down)
+		_, err := inv.Query(t.Context())
+		require.ErrorIs(t, err, down)
+	})
+
+	t.Run("query matching the endorsement policy fails", func(t *testing.T) {
+		t.Parallel()
+		_, inv := setup(t, false)
+		inv.WithMatchEndorsementPolicy()
+		_, err := inv.Query(t.Context())
+		require.ErrorIs(t, err, down)
+	})
+
+	t.Run("endorse fails", func(t *testing.T) {
+		t.Parallel()
+		_, inv := setup(t, true)
+		_, err := inv.Endorse(t.Context())
+		require.ErrorIs(t, err, down)
 	})
 }
 
