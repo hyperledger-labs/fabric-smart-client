@@ -474,7 +474,7 @@ func TestProvider_Identity_MockSigner(t *testing.T) { //nolint:paralleltest // i
 
 	// Mock SignerService registration failure
 	mockSigService := &mock.SignerService{}
-	mockSigService.RegisterSignerReturns(errors.New("mock register failure"))
+	mockSigService.RegisterEphemeralSignerReturns(errors.New("mock register failure"))
 	pWithMock, err := idemix.NewProviderWithKVS(mspConfig, kvss, mockSigService)
 	require.NoError(t, err)
 
@@ -482,8 +482,9 @@ func TestProvider_Identity_MockSigner(t *testing.T) { //nolint:paralleltest // i
 	ctx := context.WithValue(t.Context(), key{}, "caller")
 	_, _, err = pWithMock.Identity(ctx)
 	require.ErrorContains(t, err, "mock register failure")
-	registerCtx, _, _, _ := mockSigService.RegisterSignerArgsForCall(0)
+	registerCtx, _, _, _ := mockSigService.RegisterEphemeralSignerArgsForCall(0)
 	require.Equal(t, "caller", registerCtx.Value(key{}), "the signer is registered under the caller's context")
+	require.Zero(t, mockSigService.RegisterSignerCallCount(), "a pseudonym's signer is ephemeral")
 }
 
 func TestProvider_DeserializeErrors(t *testing.T) { //nolint:paralleltest // idemix key import races inside fabric-amcl

@@ -718,8 +718,9 @@ Before trusting a signature by an identity named in a message:
    application allows, and exclude parties that must not take the role, such as
    the sender itself.
 2. Get the verifier for the named identity with `LookupVerifier`, which does not
-   cache a verifier it deserializes. `GetVerifier` keeps it for the life of the
-   node, so identities a remote party chooses would grow that cache.
+   cache a verifier it deserializes. `GetVerifier` keeps it in the bounded cache
+   of `fsc.sig.cache.size`, so identities a remote party chooses would evict the
+   verifiers the node uses.
 
 A successful `endpoint.Service.GetResolver` is not such a check on its own: it
 also matches a resolver's name, aliases, addresses and PKI ID, none of which is

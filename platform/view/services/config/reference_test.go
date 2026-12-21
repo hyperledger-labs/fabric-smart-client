@@ -37,6 +37,7 @@ func TestReferenceConfiguration(t *testing.T) {
 		"fsc.identity.type",
 		"fsc.kvs.cache.size",
 		"fsc.metrics.provider",
+		"fsc.sig.cache.size",
 		"fsc.shutdown.drainTimeout",
 		"fsc.shutdown.teardownTimeout",
 		"fsc.storage.migrationLockTimeout",

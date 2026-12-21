@@ -23,6 +23,15 @@ type SignerService struct {
 	isMeReturnsOnCall map[int]struct {
 		result1 bool
 	}
+	RegisterEphemeralSignerStub        func(context.Context, view.Identity, view.Signer, view.Verifier) error
+	registerEphemeralSignerMutex       sync.RWMutex
+	registerEphemeralSignerArgsForCall []SignerServiceRegisterEphemeralSignerArgs
+	registerEphemeralSignerReturns     struct {
+		result1 error
+	}
+	registerEphemeralSignerReturnsOnCall map[int]struct {
+		result1 error
+	}
 	RegisterSignerStub        func(context.Context, view.Identity, view.Signer, view.Verifier) error
 	registerSignerMutex       sync.RWMutex
 	registerSignerArgsForCall []SignerServiceRegisterSignerArgs
@@ -41,6 +50,14 @@ type SignerService struct {
 type SignerServiceIsMeArgs struct {
 	Arg1 context.Context
 	Arg2 view.Identity
+}
+
+// SignerServiceRegisterEphemeralSignerArgs holds the arguments of one call to RegisterEphemeralSigner.
+type SignerServiceRegisterEphemeralSignerArgs struct {
+	Arg1 context.Context
+	Arg2 view.Identity
+	Arg3 view.Signer
+	Arg4 view.Verifier
 }
 
 // SignerServiceRegisterSignerArgs holds the arguments of one call to RegisterSigner.
@@ -120,6 +137,78 @@ func (fake *SignerService) IsMeReturnsOnCall(i int, result1 bool) {
 	}
 	fake.isMeReturnsOnCall[i] = struct {
 		result1 bool
+	}{result1}
+}
+
+func (fake *SignerService) RegisterEphemeralSigner(arg1 context.Context, arg2 view.Identity, arg3 view.Signer, arg4 view.Verifier) error {
+	var arg2Copy view.Identity
+	if arg2 != nil {
+		arg2Copy = make(view.Identity, len(arg2))
+		copy(arg2Copy, arg2)
+	}
+	fake.registerEphemeralSignerMutex.Lock()
+	ret, specificReturn := fake.registerEphemeralSignerReturnsOnCall[len(fake.registerEphemeralSignerArgsForCall)]
+	fake.registerEphemeralSignerArgsForCall = append(fake.registerEphemeralSignerArgsForCall, SignerServiceRegisterEphemeralSignerArgs{arg1, arg2Copy, arg3, arg4})
+	stub := fake.RegisterEphemeralSignerStub
+	fakeReturns := fake.registerEphemeralSignerReturns
+	fake.recordInvocation("RegisterEphemeralSigner", []interface{}{arg1, arg2Copy, arg3, arg4})
+	fake.registerEphemeralSignerMutex.Unlock()
+	if stub != nil {
+		return stub(arg1, arg2, arg3, arg4)
+	}
+	if specificReturn {
+		return ret.result1
+	}
+	return fakeReturns.result1
+}
+
+func (fake *SignerService) RegisterEphemeralSignerCallCount() int {
+	fake.registerEphemeralSignerMutex.RLock()
+	defer fake.registerEphemeralSignerMutex.RUnlock()
+	return len(fake.registerEphemeralSignerArgsForCall)
+}
+
+func (fake *SignerService) RegisterEphemeralSignerCalls(stub func(context.Context, view.Identity, view.Signer, view.Verifier) error) {
+	fake.registerEphemeralSignerMutex.Lock()
+	defer fake.registerEphemeralSignerMutex.Unlock()
+	fake.RegisterEphemeralSignerStub = stub
+}
+
+func (fake *SignerService) RegisterEphemeralSignerArgsForCall(i int) (context.Context, view.Identity, view.Signer, view.Verifier) {
+	fake.registerEphemeralSignerMutex.RLock()
+	defer fake.registerEphemeralSignerMutex.RUnlock()
+	argsForCall := fake.registerEphemeralSignerArgsForCall[i]
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3, argsForCall.Arg4
+}
+
+func (fake *SignerService) RegisterEphemeralSignerArgs() []SignerServiceRegisterEphemeralSignerArgs {
+	fake.registerEphemeralSignerMutex.RLock()
+	defer fake.registerEphemeralSignerMutex.RUnlock()
+	args := make([]SignerServiceRegisterEphemeralSignerArgs, len(fake.registerEphemeralSignerArgsForCall))
+	copy(args, fake.registerEphemeralSignerArgsForCall)
+	return args
+}
+
+func (fake *SignerService) RegisterEphemeralSignerReturns(result1 error) {
+	fake.registerEphemeralSignerMutex.Lock()
+	defer fake.registerEphemeralSignerMutex.Unlock()
+	fake.RegisterEphemeralSignerStub = nil
+	fake.registerEphemeralSignerReturns = struct {
+		result1 error
+	}{result1}
+}
+
+func (fake *SignerService) RegisterEphemeralSignerReturnsOnCall(i int, result1 error) {
+	fake.registerEphemeralSignerMutex.Lock()
+	defer fake.registerEphemeralSignerMutex.Unlock()
+	fake.RegisterEphemeralSignerStub = nil
+	if fake.registerEphemeralSignerReturnsOnCall == nil {
+		fake.registerEphemeralSignerReturnsOnCall = make(map[int]struct {
+			result1 error
+		})
+	}
+	fake.registerEphemeralSignerReturnsOnCall[i] = struct {
+		result1 error
 	}{result1}
 }
 

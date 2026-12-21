@@ -9,6 +9,7 @@ package sig
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -671,7 +672,7 @@ func TestService_GetVerifier(t *testing.T) {
 				_, err := service.GetVerifier(identity)
 				require.NoError(t, err)
 				require.Equal(t, tc.deserializeCount, deserializer.DeserializeVerifierCallCount())
-				require.Len(t, service.verifiers, 1)
+				require.Equal(t, 1, len(service.verifiers)+service.cachedVerifiers.Len())
 			}
 		})
 	}
@@ -700,7 +701,8 @@ func TestService_LookupVerifier(t *testing.T) {
 		require.NotNil(t, v)
 	}
 	require.Equal(t, 2, deserializer.DeserializeVerifierCallCount())
-	require.Len(t, service.verifiers, 1, "LookupVerifier does not cache")
+	require.Len(t, service.verifiers, 1)
+	require.Zero(t, service.cachedVerifiers.Len(), "LookupVerifier does not cache")
 
 	deserializer.DeserializeVerifierReturns(nil, errors.New("deserialization failed"))
 	_, err = service.LookupVerifier(uncached)
@@ -840,4 +842,92 @@ func TestSigningIdentityWrapper(t *testing.T) {
 		require.NoError(t, err)
 		require.ErrorContains(t, signingIdentity.Verify(message, signature), "no verifier")
 	})
+}
+
+// An ephemeral signer evicted from the bounded cache is still recognised by IsMe, through
+// the signer store, and its signer and verifier are rebuilt with the deserializer.
+func TestService_EphemeralSignersAreBounded(t *testing.T) {
+	t.Parallel()
+
+	const bound = 4
+	stored := map[string]bool{}
+	signerKVS := &vmock.SignerInfoStore{}
+	signerKVS.PutSignerCalls(func(_ context.Context, id view.Identity) error {
+		stored[id.UniqueID()] = true
+		return nil
+	})
+	signerKVS.FilterExistingSignersCalls(func(_ context.Context, ids ...view.Identity) ([]view.Identity, error) {
+		var existing []view.Identity
+		for _, id := range ids {
+			if stored[id.UniqueID()] {
+				existing = append(existing, id)
+			}
+		}
+		return existing, nil
+	})
+	deserializer := &vmock.SigDeserializer{}
+	deserializer.DeserializeSignerReturns(&vmock.Signer{}, nil)
+	deserializer.DeserializeVerifierReturns(&vmock.Verifier{}, nil)
+	service := NewService(deserializer, &vmock.AuditInfoStore{}, signerKVS, WithCacheSize(bound))
+
+	ids := make([]view.Identity, 10*bound)
+	for i := range ids {
+		ids[i] = view.Identity(fmt.Sprintf("pseudonym-%d", i))
+		require.NoError(t, service.RegisterEphemeralSigner(t.Context(), ids[i], &vmock.Signer{}, &vmock.Verifier{}))
+	}
+	require.LessOrEqual(t, service.cachedSigners.Len(), bound)
+	require.LessOrEqual(t, service.cachedVerifiers.Len(), bound)
+	require.Empty(t, service.signers, "an ephemeral signer is not kept for good")
+
+	evicted := ids[0]
+	_, cached := service.cachedSigners.Get(evicted.UniqueID())
+	require.False(t, cached, "the first pseudonym has been evicted")
+	require.True(t, service.IsMe(t.Context(), evicted))
+	signer, err := service.GetSigner(evicted)
+	require.NoError(t, err)
+	require.NotNil(t, signer)
+	require.Equal(t, 1, deserializer.DeserializeSignerCallCount())
+	verifier, err := service.GetVerifier(evicted)
+	require.NoError(t, err)
+	require.NotNil(t, verifier)
+	require.Equal(t, 1, deserializer.DeserializeVerifierCallCount())
+}
+
+// A signer registered with RegisterSigner, which a deserializer may not be able to rebuild,
+// is never evicted, however many ephemeral signers follow it.
+func TestService_RegisteredSignersAreKept(t *testing.T) {
+	t.Parallel()
+
+	const bound = 2
+	deserializer := &vmock.SigDeserializer{}
+	deserializer.DeserializeSignerReturns(nil, errors.New("not supported"))
+	service := NewService(deserializer, &vmock.AuditInfoStore{}, &vmock.SignerInfoStore{}, WithCacheSize(bound))
+
+	longTerm := view.Identity("x509")
+	longTermSigner := &vmock.Signer{}
+	require.NoError(t, service.RegisterSigner(t.Context(), longTerm, longTermSigner, &vmock.Verifier{}))
+	for i := range 10 * bound {
+		require.NoError(t, service.RegisterEphemeralSigner(t.Context(), view.Identity(fmt.Sprintf("pseudonym-%d", i)), &vmock.Signer{}, nil))
+	}
+
+	signer, err := service.GetSigner(longTerm)
+	require.NoError(t, err)
+	require.Same(t, longTermSigner, signer)
+	require.Zero(t, deserializer.DeserializeSignerCallCount())
+	_, err = service.GetVerifier(longTerm)
+	require.NoError(t, err)
+	require.Zero(t, deserializer.DeserializeVerifierCallCount())
+}
+
+func TestWithCacheSize(t *testing.T) {
+	t.Parallel()
+
+	for _, size := range []int{0, -1} {
+		s := NewService(nil, nil, nil, WithCacheSize(size))
+		for i := range DefaultCacheSize + 1 {
+			_, _ = s.putSignerIfAbsent(fmt.Sprintf("k%d", i), signerEntry{}, true)
+		}
+		require.LessOrEqual(t, s.cachedSigners.Len(), DefaultCacheSize, "size %d keeps the default bound", size)
+		require.Greater(t, s.cachedSigners.Len(), DefaultCacheSize/2)
+	}
 }

@@ -43,6 +43,7 @@ func NewDriver(
 	signerKVS vstore.SignerInfoStore,
 	auditInfoKVS vstore.AuditInfoStore,
 	kvss *kvs.KVS,
+	sigCacheSize int,
 ) *Driver {
 	deserializerManager := sig.NewMultiplexDeserializer()
 	return &Driver{
@@ -50,7 +51,7 @@ func NewDriver(
 		metricsProvider:     metricsProvider,
 		connState:           connState,
 		channelFactory:      channelFactory,
-		sigService:          sig.NewService(deserializerManager, auditInfoKVS, signerKVS),
+		sigService:          sig.NewService(deserializerManager, auditInfoKVS, signerKVS, sig.WithCacheSize(sigCacheSize)),
 		endpointService:     endpointService,
 		idProvider:          idProvider,
 		deserializerManager: deserializerManager,

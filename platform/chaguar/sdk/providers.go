@@ -25,6 +25,7 @@ import (
 	frwset "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rwset"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage"
 	fstore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/sigconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/ledger"
@@ -48,6 +49,7 @@ func newDriver(in struct {
 	SignerInfoStore vstore.SignerInfoStore
 	AuditInfoStore  vstore.AuditInfoStore
 	ChannelFactory  channelFactory
+	SigCacheSize    sigconfig.CacheSize
 },
 ) fns.NamedDriver {
 	d := fns.NamedDriver{
@@ -62,6 +64,7 @@ func newDriver(in struct {
 			in.KVS,
 			in.SignerInfoStore,
 			in.AuditInfoStore,
+			int(in.SigCacheSize),
 		),
 	}
 	return d

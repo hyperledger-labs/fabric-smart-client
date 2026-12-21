@@ -289,8 +289,10 @@ func (p *Provider) Identity(ctx context.Context) (view.Identity, []byte, error) 
 		return nil, nil, err
 	}
 
+	// Every identity is a new pseudonym, and DeserializeSigner rebuilds its signer from the nym
+	// key in the key store, so the signer service may evict it.
 	if p.SignerService != nil {
-		if err := p.SignerService.RegisterSigner(ctx, raw, sID, sID); err != nil {
+		if err := p.SignerService.RegisterEphemeralSigner(ctx, raw, sID, sID); err != nil {
 			return nil, nil, err
 		}
 	}

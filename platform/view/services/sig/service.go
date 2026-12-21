@@ -15,6 +15,7 @@ import (
 	"runtime/debug"
 	"sync"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/cache"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/lookup"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/sets"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
@@ -34,8 +35,18 @@ type verifierEntry struct {
 	DebugStack []byte
 }
 
+// DefaultCacheSize is the number of signers, and the number of verifiers, a [Service] keeps
+// in its bounded caches unless [WithCacheSize] sets another.
+const DefaultCacheSize = 10000
+
 // Service is the signature service: it keeps the signers, verifiers and audit info registered
 // for identities, and deserializes an identity it holds no signer or verifier for.
+//
+// It keeps the signers registered with [Service.RegisterSigner] and the verifiers registered
+// with [Service.RegisterVerifier] or with such a signer for as long as it lives. The signers
+// registered with [Service.RegisterEphemeralSigner], with their verifiers, and the signers and
+// verifiers it deserializes, it keeps in bounded caches: it rebuilds an evicted one with the
+// deserializer when it is needed again.
 type Service struct {
 	deserializer driver.SigDeserializer
 	signerKVS    vstore.SignerInfoStore
@@ -44,18 +55,46 @@ type Service struct {
 	mutex     sync.RWMutex
 	signers   map[string]signerEntry
 	verifiers map[string]verifierEntry
+
+	cachedSigners   cache.Map[string, signerEntry]
+	cachedVerifiers cache.Map[string, verifierEntry]
+}
+
+// Option configures a [Service].
+type Option func(*options)
+
+type options struct {
+	cacheSize int
+}
+
+// WithCacheSize bounds the signers, and the verifiers, the service keeps in its caches to size
+// each. A size below 1 keeps [DefaultCacheSize].
+func WithCacheSize(size int) Option {
+	return func(o *options) {
+		if size >= 1 {
+			o.cacheSize = size
+		}
+	}
 }
 
 // NewService returns a Service that deserializes identities with deserializer, keeps audit
 // info in auditInfoKVS and records the identities it binds signers to in signerKVS, which may
 // be nil.
-func NewService(deserializer driver.SigDeserializer, auditInfoKVS vstore.AuditInfoStore, signerKVS vstore.SignerInfoStore) *Service {
+func NewService(deserializer driver.SigDeserializer, auditInfoKVS vstore.AuditInfoStore, signerKVS vstore.SignerInfoStore, opts ...Option) *Service {
+	o := options{cacheSize: DefaultCacheSize}
+	for _, opt := range opts {
+		opt(&o)
+	}
+	// A tenth of the cache is freed per eviction scan, so the scan runs rarely.
+	buffer := max(o.cacheSize/10, 1)
 	return &Service{
-		signerKVS:    signerKVS,
-		auditInfoKVS: auditInfoKVS,
-		signers:      map[string]signerEntry{},
-		verifiers:    map[string]verifierEntry{},
-		deserializer: deserializer,
+		signerKVS:       signerKVS,
+		auditInfoKVS:    auditInfoKVS,
+		signers:         map[string]signerEntry{},
+		verifiers:       map[string]verifierEntry{},
+		cachedSigners:   cache.NewSecondChanceCache[string, signerEntry](o.cacheSize, buffer, nil),
+		cachedVerifiers: cache.NewSecondChanceCache[string, verifierEntry](o.cacheSize, buffer, nil),
+		deserializer:    deserializer,
 	}
 }
 
@@ -64,11 +103,25 @@ func GetService(sp view.ServiceProvider) (*Service, error) {
 	return lookup.Get[*Service](sp)
 }
 
-// RegisterSigner binds signer, and verifier if it is not nil, to identity, and records identity
-// in the signer store. If a signer is already bound to identity, it keeps that one, registers
+// RegisterSigner binds signer, and verifier if it is not nil, to identity for as long as the
+// service lives, and records identity in the signer store. Use it for a signer no
+// deserializer can rebuild, such as an x509 one; see [Service.RegisterEphemeralSigner] for one
+// a deserializer can. If a signer is already bound to identity, it keeps that one, registers
 // no verifier and returns nil. It returns an error if signer is nil or the signer store fails,
 // in which case signer is not bound.
 func (o *Service) RegisterSigner(ctx context.Context, identity view.Identity, signer view.Signer, verifier view.Verifier) error {
+	return o.bindSigner(ctx, identity, signer, verifier, false)
+}
+
+// RegisterEphemeralSigner is [Service.RegisterSigner] for a signer the service's deserializer
+// can rebuild from identity, such as an idemix pseudonym's: the service keeps signer and
+// verifier in its bounded caches, and rebuilds them with the deserializer once evicted.
+// [Service.IsMe] still finds identity after the eviction, in the signer store.
+func (o *Service) RegisterEphemeralSigner(ctx context.Context, identity view.Identity, signer view.Signer, verifier view.Verifier) error {
+	return o.bindSigner(ctx, identity, signer, verifier, true)
+}
+
+func (o *Service) bindSigner(ctx context.Context, identity view.Identity, signer view.Signer, verifier view.Verifier, ephemeral bool) error {
 	if signer == nil {
 		return errors.New("invalid signer, expected a valid instance")
 	}
@@ -78,7 +131,7 @@ func (o *Service) RegisterSigner(ctx context.Context, identity view.Identity, si
 	if logger.IsEnabledFor(logging.DebugLevel) {
 		entry.DebugStack = debug.Stack()
 	}
-	if s, found := putIfAbsent(&o.mutex, o.signers, idHash, entry); found {
+	if s, found := o.putSignerIfAbsent(idHash, entry, ephemeral); found {
 		logger.DebugfContext(ctx, "another signer bound to [%s]:[%s][%s] from [%s]", identity, logging.Identifier(s), logging.Identifier(signer), string(s.DebugStack))
 		return nil
 	}
@@ -91,18 +144,23 @@ func (o *Service) RegisterSigner(ctx context.Context, identity view.Identity, si
 	}
 
 	if verifier != nil {
-		if err := o.RegisterVerifier(identity, verifier); err != nil {
+		if err := o.bindVerifier(identity, verifier, ephemeral); err != nil {
 			o.deleteSigner(idHash)
 			return err
 		}
 	}
-	logger.DebugfContext(ctx, "signer for [%s][%s] registered, with verifier: %t", idHash, logging.Identifier(signer), verifier != nil)
+	logger.DebugfContext(ctx, "signer for [%s][%s] registered, with verifier: %t, ephemeral: %t", idHash, logging.Identifier(signer), verifier != nil, ephemeral)
 	return nil
 }
 
-// RegisterVerifier binds verifier to identity unless a verifier is already bound to it, in
-// which case it keeps that one and returns nil. It returns an error if verifier is nil.
+// RegisterVerifier binds verifier to identity for as long as the service lives, unless a
+// verifier is already bound to it, in which case it keeps that one and returns nil. It returns
+// an error if verifier is nil.
 func (o *Service) RegisterVerifier(identity view.Identity, verifier view.Verifier) error {
+	return o.bindVerifier(identity, verifier, false)
+}
+
+func (o *Service) bindVerifier(identity view.Identity, verifier view.Verifier, ephemeral bool) error {
 	if verifier == nil {
 		return errors.New("invalid verifier, expected a valid instance")
 	}
@@ -112,7 +170,7 @@ func (o *Service) RegisterVerifier(identity view.Identity, verifier view.Verifie
 	if logger.IsEnabledFor(logging.DebugLevel) {
 		entry.DebugStack = debug.Stack()
 	}
-	if v, found := putIfAbsent(&o.mutex, o.verifiers, idHash, entry); found {
+	if v, found := o.putVerifierIfAbsent(idHash, entry, ephemeral); found {
 		logger.Warnf("another verifier bound to [%s]:[%s][%s] from [%s]", idHash, logging.Identifier(v), logging.Identifier(verifier), string(v.DebugStack))
 		return nil
 	}
@@ -143,16 +201,13 @@ func (o *Service) IsMe(ctx context.Context, identity view.Identity) bool {
 func (o *Service) AreMe(ctx context.Context, identities ...view.Identity) []string {
 	result := sets.New[string]()
 	notFound := make([]view.Identity, 0)
-	// check local cache
-	o.mutex.RLock()
 	for _, id := range identities {
-		if _, ok := o.signers[id.UniqueID()]; ok {
+		if _, ok := o.boundSigner(id.UniqueID()); ok {
 			result.Add(id.UniqueID())
 		} else {
 			notFound = append(notFound, id)
 		}
 	}
-	o.mutex.RUnlock()
 	if len(notFound) == 0 || o.signerKVS == nil {
 		return result.ToSlice()
 	}
@@ -185,14 +240,12 @@ func (o *Service) Info(ctx context.Context, id view.Identity) string {
 	return info
 }
 
-// GetSigner returns the signer bound to identity, or else deserializes one and binds it. It
-// returns an error if no signer is bound and none can be deserialized.
+// GetSigner returns the signer bound to identity, or else deserializes one and keeps it in the
+// bounded cache. It returns an error if no signer is bound and none can be deserialized.
 func (o *Service) GetSigner(identity view.Identity) (view.Signer, error) {
 	idHash := identity.UniqueID()
 	logger.Debugf("get signer for [%s]", idHash)
-	o.mutex.RLock()
-	entry, ok := o.signers[idHash]
-	o.mutex.RUnlock()
+	entry, ok := o.boundSigner(idHash)
 	if !ok {
 		logger.Debugf("signer for [%s] not found, try to deserialize", idHash)
 		// ask the deserializer
@@ -209,7 +262,7 @@ func (o *Service) GetSigner(identity view.Identity) (view.Signer, error) {
 			newEntry.DebugStack = debug.Stack()
 		}
 
-		entry, _ = putIfAbsent(&o.mutex, o.signers, idHash, newEntry)
+		entry, _ = o.putSignerIfAbsent(idHash, newEntry, true)
 	} else {
 		logger.Debugf("signer for [%s] found", idHash)
 	}
@@ -217,8 +270,9 @@ func (o *Service) GetSigner(identity view.Identity) (view.Signer, error) {
 }
 
 // GetVerifier returns the verifier for identity, deserializing it if none is
-// registered or cached, and caches the result. Cached verifiers are never
-// evicted, so for identities chosen by a remote party prefer LookupVerifier.
+// registered or cached, and keeps the result in the bounded cache. A remote
+// party can choose identities without limit, each evicting another cached
+// verifier, so for identities chosen by a remote party prefer LookupVerifier.
 func (o *Service) GetVerifier(identity view.Identity) (view.Verifier, error) {
 	idHash := identity.UniqueID()
 	if v, ok := o.cachedVerifier(idHash); ok {
@@ -234,7 +288,7 @@ func (o *Service) GetVerifier(identity view.Identity) (view.Verifier, error) {
 		newEntry.DebugStack = debug.Stack()
 	}
 	logger.Debugf("add deserialized verifier for [%s]:[%s]", idHash, logging.Identifier(verifier))
-	entry, _ := putIfAbsent(&o.mutex, o.verifiers, idHash, newEntry)
+	entry, _ := o.putVerifierIfAbsent(idHash, newEntry, true)
 	return entry.Verifier, nil
 }
 
@@ -256,9 +310,23 @@ func (o *Service) LookupVerifier(identity view.Identity) (view.Verifier, error) 
 
 func (o *Service) cachedVerifier(idHash string) (view.Verifier, bool) {
 	o.mutex.RLock()
-	defer o.mutex.RUnlock()
 	entry, ok := o.verifiers[idHash]
+	o.mutex.RUnlock()
+	if !ok {
+		entry, ok = o.cachedVerifiers.Get(idHash)
+	}
 	return entry.Verifier, ok
+}
+
+// boundSigner returns the signer registered for good under idHash, or else the one cached.
+func (o *Service) boundSigner(idHash string) (signerEntry, bool) {
+	o.mutex.RLock()
+	entry, ok := o.signers[idHash]
+	o.mutex.RUnlock()
+	if !ok {
+		entry, ok = o.cachedSigners.Get(idHash)
+	}
+	return entry, ok
 }
 
 func (o *Service) deserializeVerifier(identity view.Identity) (view.Verifier, error) {
@@ -292,10 +360,23 @@ func (o *Service) GetSigningIdentity(identity view.Identity) (view.SigningIdenti
 	}, nil
 }
 
-// putIfAbsent stores entry in m under key unless m already holds an entry for
-// key, guarding m with mu. It returns the entry m holds for key afterwards and
-// whether that entry was already there.
-func putIfAbsent[V any](mu *sync.RWMutex, m map[string]V, key string, entry V) (V, bool) {
+// putSignerIfAbsent stores entry under key, in the bounded cache if cached and for good
+// otherwise, unless a signer is already bound to key in either. It returns the signer bound to
+// key afterwards and whether it was already there.
+func (o *Service) putSignerIfAbsent(key string, entry signerEntry, cached bool) (signerEntry, bool) {
+	return putIfAbsent(&o.mutex, o.signers, o.cachedSigners, key, entry, cached)
+}
+
+// putVerifierIfAbsent is putSignerIfAbsent for verifiers.
+func (o *Service) putVerifierIfAbsent(key string, entry verifierEntry, cached bool) (verifierEntry, bool) {
+	return putIfAbsent(&o.mutex, o.verifiers, o.cachedVerifiers, key, entry, cached)
+}
+
+// putIfAbsent stores entry under key, in c if cached and in m otherwise, unless m or c already
+// holds an entry for key; mu guards m, and c guards itself. It returns the entry held for key
+// afterwards and whether that entry was already there. Holding mu while it updates c keeps two
+// callers from binding different entries to key in m and c.
+func putIfAbsent[V any](mu *sync.RWMutex, m map[string]V, c cache.Map[string, V], key string, entry V, cached bool) (V, bool) {
 	mu.RLock()
 	existing, ok := m[key]
 	mu.RUnlock()
@@ -307,7 +388,23 @@ func putIfAbsent[V any](mu *sync.RWMutex, m map[string]V, key string, entry V) (
 	if existing, ok := m[key]; ok {
 		return existing, true
 	}
-	m[key] = entry
+	found := false
+	c.Update(key, func(present bool, v V) (bool, V) {
+		if present {
+			existing, found = v, true
+			return true, v
+		}
+		if cached {
+			return true, entry
+		}
+		return false, v
+	})
+	if found {
+		return existing, true
+	}
+	if !cached {
+		m[key] = entry
+	}
 	return entry, false
 }
 
@@ -315,6 +412,7 @@ func (o *Service) deleteSigner(id string) {
 	o.mutex.Lock()
 	defer o.mutex.Unlock()
 	delete(o.signers, id)
+	o.cachedSigners.Delete(id)
 }
 
 type si struct {

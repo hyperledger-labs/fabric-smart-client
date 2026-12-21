@@ -39,6 +39,7 @@ func NewDriver(
 	kvss *kvs.KVS,
 	signerKVS vstore.SignerInfoStore,
 	auditInfoKVS vstore.AuditInfoStore,
+	sigCacheSize int,
 ) *Driver {
 	return &Driver{
 		p: fnetwork.NewDriver(
@@ -51,6 +52,7 @@ func NewDriver(
 			signerKVS,
 			auditInfoKVS,
 			kvss,
+			sigCacheSize,
 		),
 	}
 }
