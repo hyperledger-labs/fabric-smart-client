@@ -144,6 +144,40 @@ func (e *Extension) ResumeOrdererParty(party int, role arma.Role) {
 	armaExec(c, fmt.Sprintf(`pkill -CONT -f '%[1]s' && while ps -o stat= -p "$(pgrep -f '%[1]s')" | grep -q T; do sleep 0.1; done`, p))
 }
 
+// ansiEscape matches the colour codes the Arma nodes put around the level and function name
+// of a log line.
+var ansiEscape = regexp.MustCompile(`\x1b\[[0-9;]*m`)
+
+// consenterCommitted returns the pattern of the line the consenter of party logs when it has
+// collected the commits of a decision, which it does only for a proposal it received. It
+// matches the line without its colour codes.
+func consenterCommitted(party int) *regexp.Regexp {
+	return regexp.MustCompile(fmt.Sprintf(`\[Consensus%[1]d\] processCommits -> %[1]d collected`, party))
+}
+
+// ConsenterCommittedSince reports whether the consenter of party has committed a decision
+// since the time since, which shows that the leader reaches it. A restarted consenter can
+// be healthy and caught up on blocks while the leader still sends to its old, broken
+// stream; it takes part in consensus only from the first decision it commits. The test
+// fails if the network does not order through Arma.
+func (e *Extension) ConsenterCommittedSince(party int, since time.Time) bool {
+	c := e.armaNode(party, arma.RoleConsenter)
+	d, err := docker.GetInstance()
+	gomega.Expect(err).NotTo(gomega.HaveOccurred())
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	logs, err := d.Client.ContainerLogs(ctx, c, dcli.ContainerLogsOptions{
+		ShowStdout: true,
+		ShowStderr: true,
+		Since:      fmt.Sprintf("%d.%09d", since.Unix(), since.Nanosecond()),
+	})
+	gomega.Expect(err).NotTo(gomega.HaveOccurred())
+	defer func() { _ = logs.Close() }()
+	raw, err := io.ReadAll(logs)
+	gomega.Expect(err).NotTo(gomega.HaveOccurred())
+	return consenterCommitted(party).Match(ansiEscape.ReplaceAll(raw, nil))
+}
+
 // dataBlockSource matches the line a sidecar logs each time it picks the Arma party it
 // pulls blocks from; it pulls only headers from the others.
 var dataBlockSource = regexp.MustCompile(`Using party ID \[(\d+)\] as the data block source`)

@@ -8,6 +8,7 @@ package chaguar
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/onsi/ginkgo/v2"
 	"github.com/onsi/gomega"
@@ -188,6 +189,12 @@ func (p *Platform) PauseOrdererParty(party int, role arma.Role) {
 // PauseOrdererParty.
 func (p *Platform) ResumeOrdererParty(party int, role arma.Role) {
 	p.committer().ResumeOrdererParty(party, role)
+}
+
+// ConsenterCommittedSince reports whether the consenter of an Arma party has committed a
+// decision since the time since, see scv2.Extension.ConsenterCommittedSince.
+func (p *Platform) ConsenterCommittedSince(party int, since time.Time) bool {
+	return p.committer().ConsenterCommittedSince(party, since)
 }
 
 // DataBlockSource returns the Arma party the sidecar of the committer named name pulls

@@ -27,6 +27,7 @@ around it.
 | `nwochaguar.GetPlatform(ii).StopCommitter(names...)` / `StartCommitter(names...)`               | stop / restart the services of the named Chaguar committers, every committer with no name; see [Chaguar committer](#chaguar-committer)                                                                                                                                                       |
 | `nwochaguar.GetPlatform(ii).StopOrdererParty(party, role)` / `StartOrdererParty(party, role)`   | stop / restart one node of an Arma party, such as party 4's router; see [Arma orderer](#arma-orderer)                                                                                                                                                                                        |
 | `nwochaguar.GetPlatform(ii).DataBlockSource(name)`                                              | the Arma party whose assembler the named committer's sidecar pulls blocks from; see [Arma orderer](#arma-orderer)                                                                                                                                                                            |
+| `nwochaguar.GetPlatform(ii).ConsenterCommittedSince(party, t)`                                  | whether the consenter of an Arma party has committed a decision since `t`, which shows that the leader reaches it again; see [Arma orderer](#arma-orderer)                                                                                                                                   |
 | `nwochaguar.GetPlatform(ii).PauseOrdererParty(party, role)` / `ResumeOrdererParty(party, role)` | SIGSTOP / SIGCONT one node of an Arma party, as a hung node; see [Arma orderer](#arma-orderer)                                                                                                                                                                                               |
 | `common.Proxy` `Partition()` / `Heal()` / `SetLatency(d)`                                       | cut, restore or slow a link through a fault proxy; see [Partitions and latency](#partitions-and-latency)                                                                                                                                                                                     |
 | `common.Proxy` `CloseConnections()`                                                             | close both sides of every connection the proxy forwards and keep accepting new ones, as a load balancer does on an idle timeout or a restart; on a partitioned proxy the closed connections end at once too, and new ones are held until `Heal()`; see [Replicated nodes](#replicated-nodes) |
@@ -110,6 +111,13 @@ and resume a node: its connections stay open and nothing answers on them.
 A sidecar pulls blocks from one assembler it picks at random, and only headers
 from the others. `DataBlockSource(name)` returns the party of the assembler the
 named committer's sidecar pulls blocks from, so a spec can stop that one.
+
+A restarted consenter answers its health endpoint, and has caught up on blocks,
+before the leader reaches it again, because the other consenters keep sending to
+the stream that broke while it was down until they redial it.
+`ConsenterCommittedSince(party, t)` reports whether the consenter of party has
+committed a decision since `t`. A spec that needs the restarted consenter in the
+quorum orders transactions until it has, then faults another consenter.
 
 The Arma specs check that ordering goes on while a router or a consenter is
 down, that a broadcast does not wait for a hung router, and that blocks keep
