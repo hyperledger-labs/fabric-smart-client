@@ -86,15 +86,22 @@ type ResolverSpec struct {
 // ResolverInfo carries information about a resolver including its identity,
 // network addresses, and aliases.
 type ResolverInfo struct {
-	ID     []byte
-	Name   string
+	// ID is the FSC node identity of the resolver.
+	ID []byte
+	// Name is the node's name, empty if it has none.
+	Name string
+	// Domain is the node's domain; with Name, it identifies the resolver as name.domain.
 	Domain string
 	// Organization is the organization the node belongs to, empty if none is
 	// configured.
 	Organization string
-	Addresses    map[PortName]string
-	Aliases      []string
-	PKI          []byte
+	// Addresses maps port names to the node's addresses; nil means the node has no address.
+	Addresses map[PortName]string
+	// Aliases are further names the resolver is found by; nil means none.
+	Aliases []string
+	// PKI is the public-key ID the Service derives from ID; nil if no PublicKeyExtractor
+	// extracts a public key from ID.
+	PKI []byte
 }
 
 // Resolver is a party the Service knows: its identity, network addresses and aliases, and the

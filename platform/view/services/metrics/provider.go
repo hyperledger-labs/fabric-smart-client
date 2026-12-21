@@ -39,8 +39,12 @@ type CounterOpts struct {
 	// components with an appropriate separator. Only Name is mandatory, the
 	// others merely help structuring the name.
 	Namespace string
+	// Subsystem is the middle component. The Prometheus provider replaces an empty Namespace
+	// or Subsystem with the one that the [Namespace] function derives for the package
+	// creating the metric.
 	Subsystem string
-	Name      string
+	// Name is the last component, and the only mandatory one.
+	Name string
 
 	// Help provides information about this metric.
 	Help string
@@ -78,8 +82,12 @@ type GaugeOpts struct {
 	// components with an appropriate separator. Only Name is mandatory, the
 	// others merely help structuring the name.
 	Namespace string
+	// Subsystem is the middle component. The Prometheus provider replaces an empty Namespace
+	// or Subsystem with the one that the [Namespace] function derives for the package
+	// creating the metric.
 	Subsystem string
-	Name      string
+	// Name is the last component, and the only mandatory one.
+	Name string
 
 	// Help provides information about this metric.
 	Help string
@@ -115,8 +123,12 @@ type HistogramOpts struct {
 	// components with an appropriate separator. Only Name is mandatory, the
 	// others merely help structuring the name.
 	Namespace string
+	// Subsystem is the middle component. The Prometheus provider replaces an empty Namespace
+	// or Subsystem with the one that the [Namespace] function derives for the package
+	// creating the metric.
 	Subsystem string
-	Name      string
+	// Name is the last component, and the only mandatory one.
+	Name string
 
 	// Help provides information about this metric.
 	Help string

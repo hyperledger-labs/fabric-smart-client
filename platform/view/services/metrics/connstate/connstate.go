@@ -43,10 +43,16 @@ var labelNames = []string{"network", "channel", "component", "endpoint"}
 // Labels names one connection: the values of the labels of its metrics. Channel is empty for
 // a connection that serves the whole network, Network and Channel for a database.
 type Labels struct {
-	Network   string
-	Channel   string
+	// Network is the value of the network label: the network the connection belongs to.
+	Network string
+	// Channel is the value of the channel label: the channel the connection serves.
+	Channel string
+	// Component is the value of the component label: what the connection is for, such as
+	// [ComponentDatabase].
 	Component string
-	Endpoint  string
+	// Endpoint is the value of the endpoint label: the peer, orderer, service or database the
+	// connection reaches, such as its address.
+	Endpoint string
 }
 
 // Metrics holds the connection-state metric families and the trackers created from them.
@@ -118,8 +124,11 @@ const (
 // Status is the state of one tracked connection. It names no endpoint, so it can be served
 // without authentication.
 type Status struct {
-	Network   string `json:"network"`
-	Channel   string `json:"channel"`
+	// Network is the network of the connection, as in [Labels].
+	Network string `json:"network"`
+	// Channel is the channel of the connection, as in [Labels].
+	Channel string `json:"channel"`
+	// Component is the component of the connection, as in [Labels].
 	Component string `json:"component"`
 	// Reason is ReasonStopped, ReasonNeverConnected if the connection has not been Connected
 	// since the tracker was created, or empty otherwise.

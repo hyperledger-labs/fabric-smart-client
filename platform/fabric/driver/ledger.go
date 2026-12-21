@@ -11,8 +11,11 @@ import "context"
 // LedgerInfo describes a ledger: its height and the hashes of its current and
 // previous block.
 type LedgerInfo struct {
-	Height            uint64
-	CurrentBlockHash  []byte
+	// Height is the number of blocks in the ledger.
+	Height uint64
+	// CurrentBlockHash is the hash of the last block.
+	CurrentBlockHash []byte
+	// PreviousBlockHash is the hash of the block before the last one.
 	PreviousBlockHash []byte
 }
 

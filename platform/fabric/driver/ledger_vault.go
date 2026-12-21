@@ -15,8 +15,11 @@ import (
 
 // VaultRead is a key with the value and version stored under it.
 type VaultRead struct {
-	Key     vstore.PKey
-	Raw     vstore.RawValue
+	// Key is the key the value is stored under.
+	Key vstore.PKey
+	// Raw is the value stored under Key.
+	Raw vstore.RawValue
+	// Version is the encoded version of the value.
 	Version RawVersion
 }
 
@@ -42,14 +45,19 @@ type QueryExecutor interface {
 
 // VaultValue is a committed value with its version.
 type VaultValue struct {
-	Raw     vstore.RawValue
+	// Raw is the value.
+	Raw vstore.RawValue
+	// Version is the encoded version of the value.
 	Version RawVersion
 }
 
 // TxValidationStatus is the validation status of a transaction, with a message
 // that may say why it is invalid.
 type TxValidationStatus struct {
-	TxID           TxID
+	// TxID is the ID of the transaction.
+	TxID TxID
+	// ValidationCode is the validation status of the transaction.
 	ValidationCode ValidationCode
-	Message        string
+	// Message may say why the transaction is invalid; it can be empty.
+	Message string
 }

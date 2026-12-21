@@ -21,7 +21,9 @@ type offset struct {
 // result, zero for the first page; PageSize is the number of results a page holds, and a
 // zero PageSize selects no results.
 type OffsetSpec struct {
-	Offset   int
+	// Offset is the position of the first result of the page.
+	Offset int
+	// PageSize is the number of results a page holds.
 	PageSize int
 }
 

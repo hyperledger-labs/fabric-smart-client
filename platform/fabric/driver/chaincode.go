@@ -16,7 +16,10 @@ import (
 
 // TxIDComponents are the inputs of a txID.
 type TxIDComponents struct {
-	Nonce   []byte
+	// Nonce is the nonce of the transaction. TransactionManager.ComputeTxID sets an empty
+	// one to a random nonce.
+	Nonce []byte
+	// Creator is the serialized identity of the transaction's creator.
 	Creator []byte
 	// Channel is the channel of the transaction, the network's default channel if empty.
 	// TransactionManager.ComputeTxID uses it on platforms whose txID depends on the

@@ -173,13 +173,14 @@ fsc:
       # MaxConnectionAgeGrace: additional grace period after MaxConnectionAge to allow in-flight RPCs to finish.
       # Format: Go duration string.
       max-connection-age-grace: "5m"
-      # Time: server's expectation for how often the client should send keepalive pings.
+      # Time: how long the server waits without activity on a connection before it pings the client.
       # Format: Go duration string.
       time: "2m"
       # Timeout: how long the server waits for a keepalive ping ACK before considering the connection dead.
       # Format: Go duration string.
       timeout: "20s"
-      # EnforcementPolicy: maps to keepalive.EnforcementPolicy; may be omitted to disable enforcement.
+      # EnforcementPolicy: maps to keepalive.EnforcementPolicy; omitted means gRPC's default policy
+      # (clients may ping at most every 5m, and never without an active stream).
       enforcement-policy:
         # MinTime: minimum allowed time between client pings; server may close connections that ping more often.
         # Format: Go duration string.
@@ -565,7 +566,8 @@ fsc:
 
   # ------------------- Metrics Configuration -------------------------
   metrics:
-    # provider can be prometheus, none or disabled
+    # provider: prometheus serves metrics at /metrics; any other value, empty included, disables metrics,
+    # and a non-empty one also logs a warning
     provider: prometheus
 
     # Require a verified client certificate on /metrics and /logspec. Defaults to true when

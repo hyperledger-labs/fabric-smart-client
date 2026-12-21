@@ -18,14 +18,30 @@ import (
 
 // Config is the Postgres persistence configuration read from the persistence opts.
 type Config struct {
-	TablePrefix     string
-	DataSource      string
-	MaxOpenConns    int
-	MaxIdleConns    *int
-	MaxIdleTime     *time.Duration
+	// TablePrefix is the prefix of the names of the persistence's tables; empty means "fsc".
+	// See [sqlstore.NewTableName].
+	TablePrefix string
+	// DataSource is the Postgres connection string. It is required; with TLS enabled and an
+	// SSLMode other than disable, [ConfigReader.GetOpts] replaces it with the name of the
+	// registered TLS connection.
+	DataSource string
+	// MaxOpenConns is the maximum number of open connections of the pool; zero means no limit.
+	MaxOpenConns int
+	// MaxIdleConns is the maximum number of idle connections of the pool; nil means
+	// [sqlstore.DefaultMaxIdleConns].
+	MaxIdleConns *int
+	// MaxIdleTime is how long a connection may stay idle before the pool closes it; nil
+	// means [sqlstore.DefaultMaxIdleTime].
+	MaxIdleTime *time.Duration
+	// SkipCreateTable makes opening a store run no schema step; a store with steps
+	// pending then fails to open with [migrate.ErrPending].
 	SkipCreateTable bool
+	// TableNameParams are the naming parameters of the store's tables. They are not read
+	// from the configuration: [ConfigReader.GetOpts] sets them to its params.
 	TableNameParams []string
-	TLSConfig       *TLSConfig `yaml:"tls" mapstructure:"tls"`
+	// TLSConfig is the TLS configuration under the tls key; nil, like Enabled false, leaves
+	// TLS to the sslmode of DataSource.
+	TLSConfig *TLSConfig `yaml:"tls" mapstructure:"tls"`
 	// StartupConnectTimeout bounds how long opening the database waits for it to become
 	// reachable; zero or negative means DefaultStartupConnectTimeout.
 	StartupConnectTimeout time.Duration

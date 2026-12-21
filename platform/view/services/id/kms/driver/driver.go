@@ -37,8 +37,11 @@ type Config interface {
 
 // Identity is the node's default identity with its signer and verifier.
 type Identity struct {
-	ID       view.Identity
-	Signer   view.Signer
+	// ID is the node's default identity.
+	ID view.Identity
+	// Signer signs as ID.
+	Signer view.Signer
+	// Verifier verifies the signatures of ID.
 	Verifier view.Verifier
 	// Key is the private key of the certificate in ID, for the transports that present that
 	// certificate, such as the websocket host. Nil means the transports read the key from

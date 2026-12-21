@@ -12,9 +12,16 @@ import (
 
 // RunViewOptions models the options to run a view
 type RunViewOptions struct {
-	Session     Session
+	// Session is the default session of the child context the view runs in; nil keeps the
+	// calling context's default session. AsInitiator and SameContext ignore it.
+	Session Session
+	// AsInitiator makes the view the initiator of its child context, and the calling
+	// context's default session the view's session with the caller; the calling context must
+	// have a default session.
 	AsInitiator bool
-	Call        func(Context) (any, error)
+	// Call, if set, runs instead of the view's Call.
+	Call func(Context) (any, error)
+	// SameContext runs the view in the calling context instead of a child context.
 	SameContext bool
 }
 

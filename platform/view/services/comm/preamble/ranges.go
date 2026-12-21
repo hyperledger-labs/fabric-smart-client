@@ -20,7 +20,11 @@ import (
 )
 
 // Range is the range of versions of one component's formats, Min to Max inclusive.
-type Range struct{ Min, Max uint32 }
+type Range struct {
+	// Min and Max are the lowest and highest version in the range. SetComponents and
+	// RegisterComponent require 1 <= Min <= Max.
+	Min, Max uint32
+}
 
 // Contains reports whether v is in r.
 func (r Range) Contains(v uint32) bool { return r.Min <= v && v <= r.Max }
@@ -29,7 +33,9 @@ func (r Range) Contains(v uint32) bool { return r.Min <= v && v <= r.Max }
 // versions the binary supports. FSC owns view, fabric and chaguar; an application adds its own
 // for its own protocols.
 type Component struct {
-	Name  string
+	// Name identifies the component; it matches [a-z0-9-]+ and is unique within a binary.
+	Name string
+	// Range is the range of versions of the component's formats that the binary supports.
 	Range Range
 }
 

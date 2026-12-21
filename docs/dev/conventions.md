@@ -62,9 +62,9 @@ Permitted constructors: `errors.New`, `errors.Errorf`, `errors.Wrap`,
 
 ## Godoc
 
-Give every exported function, type, and package a Godoc comment. Keep
-documentation short, precise, and behavior-focused. The revive `exported` rule
-reports an exported top-level identifier or method without a doc comment in
+Give every exported function, type, struct field, and package a Godoc comment.
+Keep documentation short, precise, and behavior-focused. The revive `exported`
+rule reports an exported top-level identifier or method without a doc comment in
 every package outside `internal/`, `integration/` and `examples/`. It does not
 check package comments, struct fields or interface methods.
 

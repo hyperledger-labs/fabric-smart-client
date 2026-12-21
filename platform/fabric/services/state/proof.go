@@ -38,12 +38,18 @@ const (
 // the session named by SessionID and ContextID, in the message direction
 // named by Tag.
 type ProofContext struct {
-	Tag          ProofTag
-	SessionID    string
-	ContextID    string
-	SignerNode   view.Identity
+	// Tag names the view and message direction the proof is for.
+	Tag ProofTag
+	// SessionID is the ID of the session the proof is exchanged in.
+	SessionID string
+	// ContextID is the ID of the view context the proof is exchanged in.
+	ContextID string
+	// SignerNode is the FSC node identity of the party that signs the proof.
+	SignerNode view.Identity
+	// VerifierNode is the FSC node identity of the party that verifies the proof.
 	VerifierNode view.Identity
-	Identity     view.Identity
+	// Identity is the identity the signer claims; its key signs the proof.
+	Identity view.Identity
 }
 
 // Payload returns the byte sequence a recipient proof signs: 0x00 followed by

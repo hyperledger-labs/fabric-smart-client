@@ -31,8 +31,14 @@ type LabelName = string
 // Subsystem prefix the metric names, and LabelNames are the labels the metrics
 // carry.
 type MetricsOpts struct {
-	Namespace  string
-	Subsystem  string
+	// Namespace is the namespace of the metric names. WithMetricsOpts replaces an empty one
+	// with the one [metrics.Namespace] derives from the caller's package.
+	Namespace string
+	// Subsystem is the subsystem of the metric names. WithMetricsOpts replaces an empty one
+	// with the one [metrics.Namespace] derives from the caller's package.
+	Subsystem string
+	// LabelNames are the labels of the metrics. A span sets each label to the value of its
+	// attribute with the same key, or to empty if the span has no such attribute.
 	LabelNames []LabelName
 }
 

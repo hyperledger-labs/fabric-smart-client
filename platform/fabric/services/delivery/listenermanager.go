@@ -105,10 +105,12 @@ type ListenerManagerConfig struct {
 	// ListenerTimeout is how long a listener waits before the manager looks
 	// its transaction up on the ledger; 0 lets it wait until it is removed.
 	ListenerTimeout time.Duration
-	// LRUSize and LRUBuffer bound the cache of recent events: once it holds
-	// more than LRUSize+LRUBuffer events, it drops the oldest until LRUSize
-	// remain. If either is 0, the cache is unbounded.
-	LRUSize   int
+	// LRUSize is how many recent events the cache keeps when it drops the
+	// oldest. If LRUSize or LRUBuffer is not positive, the cache is unbounded.
+	LRUSize int
+	// LRUBuffer is how many events beyond LRUSize the cache holds: once it
+	// holds more than LRUSize+LRUBuffer events, it drops the oldest until
+	// LRUSize remain.
 	LRUBuffer int
 	// Sequential runs the listeners of a block one after the other, on the
 	// goroutine that processes the block, so a slow listener delays the blocks

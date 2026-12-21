@@ -66,8 +66,10 @@ const (
 // ExitError is an error that sets the process exit code; Execute exits with
 // Code, see ExitCode.
 type ExitError struct {
+	// Code is the process exit code.
 	Code int
-	Err  error
+	// Err is the error that caused the exit, or nil.
+	Err error
 }
 
 // Error returns the message of Err, or "exit code" and Code when Err is nil.
