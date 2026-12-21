@@ -7,59 +7,30 @@ SPDX-License-Identifier: Apache-2.0
 package idemix
 
 import (
-	"bytes"
-
 	"github.com/IBM/idemix/bccsp/types"
 	msppb "github.com/hyperledger/fabric-protos-go-apiv2/msp"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/msp"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 type MSPIdentity struct {
 	NymPublicKey types.Key
 	Idemix       *Idemix
-	ID           *msp.IdentityIdentifier
 	Role         *msppb.MSPRole
 	OU           *msppb.OrganizationUnit
 	// AssociationProof contains cryptographic proof that this identity
 	// belongs to the MSP id.provider, i.e., it proves that the pseudonym
 	// is constructed from a secret key on which the CA issued a credential.
 	AssociationProof []byte
-	VerificationType types.VerificationType
-}
-
-func NewMSPIdentityWithVerType(idemix *Idemix, nymPublicKey types.Key, role *msppb.MSPRole, ou *msppb.OrganizationUnit, proof []byte, verificationType types.VerificationType) (*MSPIdentity, error) {
-	id := &MSPIdentity{}
-	id.Idemix = idemix
-	id.NymPublicKey = nymPublicKey
-	id.Role = role
-	id.OU = ou
-	id.AssociationProof = proof
-	id.VerificationType = verificationType
-
-	raw, err := nymPublicKey.Bytes()
-	if err != nil {
-		return nil, errors.Wrap(err, "failed to marshal nym public key")
-	}
-	id.ID = &msp.IdentityIdentifier{
-		Mspid: idemix.Name,
-		Id:    bytes.NewBuffer(raw).String(),
-	}
-
-	return id, nil
 }
 
 func (id *MSPIdentity) GetMSPIdentifier() string {
 	return id.Idemix.Name
 }
 
+// Validate verifies the identity's association proof against its issuer.
 func (id *MSPIdentity) Validate() error {
-	// logger.Debugf("Validating identity %+v", id)
-	if id.GetMSPIdentifier() != id.Idemix.Name {
-		return errors.New("the supplied identity does not belong to this msp")
-	}
 	return id.verifyProof()
 }
 
@@ -80,7 +51,7 @@ func (id *MSPIdentity) Serialize() ([]byte, error) {
 
 	raw, err := id.NymPublicKey.Bytes()
 	if err != nil {
-		return nil, errors.Wrapf(err, "could not serialize nym of identity %s", id.ID)
+		return nil, errors.Wrapf(err, "could not serialize nym of identity in MSP [%s]", id.Idemix.Name)
 	}
 	// This is an assumption on how the underlying idemix implementation work.
 	// TODO: change this in future version
@@ -88,12 +59,12 @@ func (id *MSPIdentity) Serialize() ([]byte, error) {
 	serialized.NymY = raw[len(raw)/2:]
 	ouBytes, err := proto.Marshal(id.OU)
 	if err != nil {
-		return nil, errors.Wrapf(err, "could not marshal OU of identity %s", id.ID)
+		return nil, errors.Wrapf(err, "could not marshal OU of identity in MSP [%s]", id.Idemix.Name)
 	}
 
 	roleBytes, err := proto.Marshal(id.Role)
 	if err != nil {
-		return nil, errors.Wrapf(err, "could not marshal role of identity %s", id.ID)
+		return nil, errors.Wrapf(err, "could not marshal role of identity in MSP [%s]", id.Idemix.Name)
 	}
 
 	serialized.Ou = ouBytes
@@ -108,7 +79,7 @@ func (id *MSPIdentity) Serialize() ([]byte, error) {
 	sID := &msppb.SerializedIdentity{Mspid: id.GetMSPIdentifier(), IdBytes: idemixIDBytes}
 	idBytes, err := proto.Marshal(sID)
 	if err != nil {
-		return nil, errors.Wrapf(err, "could not marshal a SerializedIdentity structure for identity %s", id.ID)
+		return nil, errors.Wrapf(err, "could not marshal a SerializedIdentity structure for identity in MSP [%s]", id.Idemix.Name)
 	}
 
 	return idBytes, nil
@@ -133,7 +104,7 @@ func (id *MSPIdentity) verifyProof() error {
 			RhIndex:          RHIndex,
 			EidIndex:         EIDIndex,
 			Epoch:            id.Idemix.Epoch,
-			VerificationType: id.VerificationType,
+			VerificationType: id.Idemix.VerType,
 		},
 	)
 	if err == nil && !valid {
@@ -144,12 +115,9 @@ func (id *MSPIdentity) verifyProof() error {
 }
 
 type MSPSigningIdentity struct {
-	*MSPIdentity `json:"-"`
-	Cred         []byte
-	UserKey      types.Key `json:"-"`
-	NymKey       types.Key `json:"-"`
-	//nolint:revive // var-naming: renaming this exported struct field is an API break; see follow-up
-	EnrollmentId string
+	*MSPIdentity
+	UserKey types.Key
+	NymKey  types.Key
 }
 
 func (id *MSPSigningIdentity) Sign(msg []byte) ([]byte, error) {

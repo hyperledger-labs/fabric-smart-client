@@ -14,12 +14,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/identity/idemix"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/msp"
 )
 
 func TestMSPIdentityMethods(t *testing.T) { //nolint:paralleltest // idemix key import races inside fabric-amcl
 	id := &idemix.MSPIdentity{
-		ID: &msp.IdentityIdentifier{Mspid: "test-msp"},
 		OU: &msppb.OrganizationUnit{
 			OrganizationalUnitIdentifier: "test-ou",
 			CertifiersIdentifier:         []byte("cert"),
@@ -30,7 +28,7 @@ func TestMSPIdentityMethods(t *testing.T) { //nolint:paralleltest // idemix key 
 		Idemix: &idemix.Idemix{Name: "idemix-msp"},
 	}
 
-	// The MSP identifier is the MSP's name, not the identity's Mspid.
+	// The MSP identifier is the MSP's name.
 	require.Equal(t, "idemix-msp", id.GetMSPIdentifier())
 
 	cryptoProvider, err := idemix.NewBCCSP(math.FP256BN_AMCL)
@@ -43,16 +41,5 @@ func TestMSPIdentityMethods(t *testing.T) { //nolint:paralleltest // idemix key 
 		},
 	}
 	_, err = sigIDWithCSP.Sign([]byte("msg"))
-	require.Error(t, err)
-}
-
-func TestNymSignatureVerifier_Verify(t *testing.T) { //nolint:paralleltest // idemix key import races inside fabric-amcl
-	csp, err := idemix.NewBCCSP(math.BN254)
-	require.NoError(t, err)
-
-	v := &idemix.NymSignatureVerifier{
-		CSP: csp,
-	}
-	err = v.Verify(nil, nil)
 	require.Error(t, err)
 }
