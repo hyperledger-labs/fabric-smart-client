@@ -15,6 +15,7 @@ import (
 	"go.uber.org/dig"
 	"google.golang.org/grpc"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/opsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/tlsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/grpc/server"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
@@ -148,10 +149,10 @@ func CheckTLSConfig(configService driver.ConfigService) error {
 			return errors.WithMessage(err, "invalid fsc.web TLS configuration")
 		}
 	}
-	if _, _, err := operations.ResolveListener(configService); err != nil {
+	if _, _, err := opsconfig.ResolveListener(configService); err != nil {
 		return errors.WithMessage(err, "invalid fsc.metrics configuration")
 	}
-	if _, _, err := operations.ResolveClientAuth(configService); err != nil {
+	if _, _, err := opsconfig.ResolveClientAuth(configService); err != nil {
 		return err
 	}
 	_, err := server.LoadRemoteConfig(configService)
@@ -193,9 +194,9 @@ type operationsServer struct {
 // newOperationsServer returns the listener for the operations endpoints: a listener of their
 // own when fsc.metrics.address is set, resolving fsc.metrics.tls independently of fsc.web so a
 // plaintext metrics endpoint behind a TLS web listener is expressible, and webServer otherwise
-// (see operations.ResolveListener).
+// (see opsconfig.ResolveListener).
 func newOperationsServer(configService driver.ConfigService, webServer WebServer) (operationsServer, error) {
-	addr, tlsOpts, err := operations.ResolveListener(configService)
+	addr, tlsOpts, err := opsconfig.ResolveListener(configService)
 	if err != nil {
 		return operationsServer{}, err
 	}

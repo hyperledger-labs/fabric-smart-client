@@ -4,7 +4,9 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-package operations
+// Package opsconfig resolves the listener and the client-certificate requirement of the
+// operations endpoints (fsc.metrics) from a node's configuration.
+package opsconfig
 
 import (
 	"fmt"
@@ -18,7 +20,7 @@ import (
 )
 
 // ResolveListener returns fsc.metrics.address and the resolved fsc.metrics.tls, or an empty
-// address when the operations endpoints share the fsc.web listener. A fsc.metrics.tls block
+// address when the operations endpoints share the fsc.web listener. An fsc.metrics.tls block
 // without an address is an error rather than a warning: the shared listener cannot honour it,
 // and the configuration would be claiming transport security it does not have.
 func ResolveListener(c driver.ConfigService) (string, grpcconn.SecureOptions, error) {
@@ -40,11 +42,11 @@ func ResolveListener(c driver.ConfigService) (string, grpcconn.SecureOptions, er
 }
 
 // ResolveClientAuth resolves fsc.metrics.clientAuthRequired, required when absent, and returns the
-// warning operations.NewOptionsFromConfig logs, empty when there is none. A value strconv.ParseBool
-// rejects, including null, is an error, so a typo cannot disable the check. When the listener
-// serving the operations endpoints never requests a client certificate, they reject every
-// request: an explicit true is then an error, and a defaulted one is returned with a warning
-// so the node still starts with the endpoints closed.
+// warning the node logs, empty when there is none. A value strconv.ParseBool rejects, including
+// null, is an error, so a typo cannot disable the check. When the listener serving the operations
+// endpoints never requests a client certificate, they reject every request: an explicit true is
+// then an error, and a defaulted one is returned with a warning so the node still starts with the
+// endpoints closed.
 func ResolveClientAuth(c driver.ConfigService) (auth web.ClientAuth, warning string, err error) {
 	const clientAuthKey = "fsc.metrics.clientAuthRequired"
 	explicit := c.IsSet(clientAuthKey)
