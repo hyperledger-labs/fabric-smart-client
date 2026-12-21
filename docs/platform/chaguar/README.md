@@ -146,12 +146,16 @@ off the list or drop another one.
 
 From v1.0.9 on, the orderer accepts a transaction only if its txID is
 `ComputeTxID(nonce, creator)` over the nonce and creator of the envelope's
-signature header. That header names an X.509 creator by the SHA-256 of its
-certificate and carries an Idemix creator unchanged, so FSC derives the txID
-over that encoding, asking the channel's membership whether the creator's MSP is
-Idemix. `TransactionManager().ComputeTxID` returns the txID a transaction will
-get, and fails while the channel has no configuration in force. An FSC endorser
-refuses a transaction whose txID is derived any other way; see
+signature header. That header names an X.509 creator by the certificate ID its
+channel MSP gives it, the digest under the MSP's
+`IdentityIdentifierHashFunction` of the low-S certificate, and carries an Idemix
+creator unchanged. FSC derives the txID over that encoding and asks the
+channel's membership whether the creator's MSP is Idemix and what the
+certificate ID is. `TransactionManager().ComputeTxID` returns the txID a
+transaction will get. It fails, for example, while the channel has no
+configuration in force, when the creator's MSP is not on the channel, or when
+the creator's certificate is ECDSA-signed and does not chain to the MSP's CAs.
+An FSC endorser refuses a transaction whose txID is derived any other way; see
 [Fabric security](../fabric/security.md#data-received-from-peers).
 
 ## Notification service (transaction finality)

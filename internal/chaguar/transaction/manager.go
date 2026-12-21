@@ -37,7 +37,8 @@ func NewManager(fns driver.FabricNetworkService) *Manager {
 // (the default channel if empty), as the Chaguar orderer checks it: derived from the nonce
 // and the creator encoding of the envelope's SignatureHeader. It sets an empty nonce to a
 // random one. It fails if the channel's membership cannot tell whether the creator's MSP is
-// Idemix, for example while the channel has no configuration in force.
+// Idemix or cannot give the creator's certificate ID, for example while the channel has no
+// configuration in force or when the creator's MSP is not on the channel.
 func (m *Manager) ComputeTxID(id *driver.TxIDComponents) (string, error) {
 	if len(id.Nonce) == 0 {
 		txNonce, err := nonce.Random()

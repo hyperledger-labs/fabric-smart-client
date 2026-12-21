@@ -8,8 +8,10 @@ package transaction
 
 import (
 	"encoding/json"
+	"encoding/pem"
 
 	"github.com/Chaguar/common/api/applicationpb"
+	fmsppb "github.com/hyperledger/fabric-protos-go-apiv2/msp"
 	pb "github.com/hyperledger/fabric-protos-go-apiv2/peer"
 	"google.golang.org/protobuf/proto"
 
@@ -77,6 +79,12 @@ func (p *ProposalResponse) Bytes() ([]byte, error) {
 	return raw, nil
 }
 
+// VerifyEndorsement checks that the endorser is an X.509 identity, that the
+// response carries exactly one endorsement per namespace, that each endorsement
+// claims the endorser's MSP, and that each signature verifies under the verifier
+// that provider gives for the endorser. It
+// does not check the claimed certificate ID, which needs the channel MSP: the
+// transaction checks it when it builds the envelope.
 func (p *ProposalResponse) VerifyEndorsement(provider driver.VerifierProvider) error {
 	// we first get the verifier for the endorser
 	endorser := view.Identity(p.pr.GetEndorsement().GetEndorser())
@@ -110,6 +118,15 @@ func (p *ProposalResponse) VerifyEndorsement(provider driver.VerifierProvider) e
 	// get the txID from metadata
 	txID := string(p.PR().GetResponse().GetPayload())
 
+	sID := &fmsppb.SerializedIdentity{}
+	if err := proto.Unmarshal(endorser, sID); err != nil {
+		return errors.Wrapf(err, "unmarshal endorser identity [%s]", endorser)
+	}
+	endorserMSPID := sID.GetMspid()
+	if block, _ := pem.Decode(sID.GetIdBytes()); block == nil {
+		return errors.Errorf("endorser of MSP [%s] is not an X.509 identity", endorserMSPID)
+	}
+
 	// check each namespace signature with the corresponding signature using the endorser verifier
 	for idx, ns := range tx.GetNamespaces() {
 
@@ -135,18 +152,14 @@ func (p *ProposalResponse) VerifyEndorsement(provider driver.VerifierProvider) e
 
 		eid := items[0]
 
-		// the endorsement's claimed identity must correspond to the endorser
-		// that actually produced this proposal response -- otherwise a single
+		// the endorsement's claimed MSP must be the MSP of the endorser that
+		// produced this proposal response -- otherwise a single
 		// malicious/compromised endorser could mislabel its own genuine
 		// signature (or an arbitrary one) as having come from a different org.
-		// eid.Identity carries the cached-identity (cert-ID) form, so we
-		// re-derive the same form from the endorser to compare like with like.
-		expectedIdentity, err := toEndorserIdentityWithCertID(endorser)
-		if err != nil {
-			return errors.Wrapf(err, "deriving expected identity for [%s]", endorser)
-		}
-		if !proto.Equal(expectedIdentity, eid.GetIdentity()) {
-			return errors.Errorf("claimed identity does not correspond to endorser for [txID=%s] [ns=%s]", txID, ns)
+		// The claimed certificate ID is checked against the channel MSP when
+		// the envelope is built (see checkClaimedIdentities).
+		if eid.GetIdentity().GetMspId() != endorserMSPID {
+			return errors.Errorf("claimed identity does not correspond to endorser for [txID=%s] [ns=%s]: MSP [%s] is not the endorser's MSP [%s]", txID, ns, eid.GetIdentity().GetMspId(), endorserMSPID)
 		}
 
 		sig := eid.GetEndorsement()

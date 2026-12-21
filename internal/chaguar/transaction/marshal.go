@@ -13,6 +13,8 @@ import (
 
 	fprotoutil "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/protoutil"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
 func (t *Transaction) createSCEnvelope() (*cb.Envelope, error) {
@@ -50,6 +52,14 @@ func (t *Transaction) createSCEnvelope() (*cb.Envelope, error) {
 	if err != nil {
 		return nil, errors.Wrapf(err, "get channel [%s]", t.Channel())
 	}
+	ids, err := channelCertificateIDs(ch)
+	if err != nil {
+		return nil, err
+	}
+	// every response, not the merged tx, which keeps one endorsement per MSP
+	if err := checkClaimedIdentities(resps, ids); err != nil {
+		return nil, errors.Wrapf(err, "check endorsements of tx [%s]", t.ID())
+	}
 	creatorBytes, err := envelopeCreator(ch, signerID)
 	if err != nil {
 		return nil, err
@@ -66,4 +76,30 @@ func (t *Transaction) createSCEnvelope() (*cb.Envelope, error) {
 		header,
 		rawTx,
 	)
+}
+
+// checkClaimedIdentities checks that every endorsement of every response claims
+// the identity of the response's endorser, in the certificate-ID form the
+// channel MSP gives it.
+func checkClaimedIdentities(resps []driver.ProposalResponse, ids certificateIDs) error {
+	for i, resp := range resps {
+		endorser := view.Identity(resp.Endorser())
+		expected, err := toEndorserIdentityWithCertID(endorser, ids)
+		if err != nil {
+			return errors.Wrapf(err, "deriving the identity of endorser [%s] of response %d", endorser, i)
+		}
+		endorsements, err := unmarshalEndorsementsFromProposalResponse(resp.EndorserSignature())
+		if err != nil {
+			return errors.Wrapf(err, "unmarshal endorsements of response %d", i)
+		}
+		for _, ns := range endorsements {
+			for _, e := range ns.GetEndorsementsWithIdentity() {
+				if !proto.Equal(expected, e.GetIdentity()) {
+					return errors.Errorf("endorsement in response %d claims [%s:%s], not its endorser [%s:%s]",
+						i, e.GetIdentity().GetMspId(), e.GetIdentity().GetCertificateId(), expected.GetMspId(), expected.GetCertificateId())
+				}
+			}
+		}
+	}
+	return nil
 }

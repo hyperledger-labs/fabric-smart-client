@@ -32,14 +32,14 @@ must check that itself.
 
 On Fabric the txID is `ComputeTxID(nonce, creator)`. On Chaguar it is
 `ComputeTxID(nonce, creator)` over the creator as the envelope's signature
-header carries it: an X.509 identity names its certificate by the SHA-256 of
-the certificate, and an Idemix identity is carried unchanged. The channel's
-membership tells the two apart. From v1.0.9 on, the Chaguar orderer refuses an
-envelope whose txID is not derived this way, and a Chaguar proposal response is
-bound to its transaction only by the txID, not by a proposal hash. If the
-Chaguar txID cannot be derived, for example because the channel's configuration
-changed between the creator check and the txID check, `ValidateReceived` returns
-an error that does not wrap `ErrRejectedTransaction`.
+header carries it: an X.509 identity names its certificate by the certificate ID
+the channel MSP gives it, and an Idemix identity is carried unchanged. The
+channel's membership tells the two apart. From v1.0.9 on, the Chaguar orderer
+refuses an envelope whose txID is not derived this way, and a Chaguar proposal
+response is bound to its transaction only by the txID, not by a proposal hash.
+If the Chaguar txID cannot be derived, for example because the channel's
+configuration changed between the creator check and the txID check,
+`ValidateReceived` returns an error that does not wrap `ErrRejectedTransaction`.
 
 A received transaction's transient data also comes from the remote peer. The
 state service (`platform/fabric/services/state`) reads the preimage of a state

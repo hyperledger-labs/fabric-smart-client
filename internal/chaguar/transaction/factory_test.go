@@ -80,7 +80,7 @@ func TestFactoryNewTransaction(t *testing.T) {
 			fns := &fdrivermock.FabricNetworkService{}
 			fns.NameReturns(tc.networkName)
 			ch := &fdrivermock.Channel{}
-			ch.ChannelMembershipReturns(&fdrivermock.ChannelMembership{})
+			ch.ChannelMembershipReturns(newSHA256CertIDs())
 			fns.ChannelReturns(ch, tc.channelErr)
 			factory := NewFactory(fns)
 
@@ -131,7 +131,7 @@ func TestFactoryNewTransaction(t *testing.T) {
 func TestFactoryNewTransactionDerivesTxID(t *testing.T) {
 	t.Parallel()
 
-	membership := &fdrivermock.ChannelMembership{}
+	membership := newSHA256CertIDs()
 	ch := &fdrivermock.Channel{}
 	ch.ChannelMembershipReturns(membership)
 	fns := &fdrivermock.FabricNetworkService{}

@@ -464,6 +464,28 @@ func mustSerializedIdentityWithRealCert(t *testing.T, mspID string) (certPEM, se
 	return certPEM, serialized
 }
 
+// sha256CertIDs stands in for the Chaguar channel membership. It names a
+// certificate by the hex SHA-256 of its DER, the ID an MSP on SHA-256 gives a
+// low-S certificate, and answers IsIdemixMSP as the embedded fake does.
+type sha256CertIDs struct{ *fdrivermock.ChannelMembership }
+
+func newSHA256CertIDs() sha256CertIDs {
+	return sha256CertIDs{ChannelMembership: &fdrivermock.ChannelMembership{}}
+}
+
+func (sha256CertIDs) CertificateID(serializedIdentity []byte) (string, error) {
+	sID := &fmsppb.SerializedIdentity{}
+	if err := proto.Unmarshal(serializedIdentity, sID); err != nil {
+		return "", err
+	}
+	block, _ := pem.Decode(sID.GetIdBytes())
+	if block == nil {
+		return "", errors.New("failed to decode PEM certificate")
+	}
+	digest := sha256.Sum256(block.Bytes)
+	return hex.EncodeToString(digest[:]), nil
+}
+
 func TestToMSPSignerIdentityWithCertificateID(t *testing.T) {
 	t.Parallel()
 
@@ -507,16 +529,16 @@ func TestToMSPSignerIdentityWithCertificateID(t *testing.T) {
 				require.NoError(t, err)
 				return view.Identity(raw)
 			}(),
-			expectedError: "failed to decode PEM certificate",
+			expectedError: "getting the certificate ID of an identity of MSP [Org1MSP]",
 		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			id, err := toMSPSignerIdentityWithCertificateID(tc.identity, func(_ string) (bool, error) {
-				return tc.isIdemix, nil
-			})
+			ids := newSHA256CertIDs()
+			ids.IsIdemixMSPReturns(tc.isIdemix, nil)
+			id, err := toMSPSignerIdentityWithCertificateID(tc.identity, ids)
 			if tc.expectedError != "" {
 				require.Error(t, err)
 				require.Contains(t, err.Error(), tc.expectedError)
@@ -549,9 +571,9 @@ func TestToMSPSignerIdentityWithCertificateID_IdemixLookupFails(t *testing.T) {
 	_, serialized := mustSerializedIdentityWithRealCert(t, "Org1MSP")
 	lookupErr := errors.New("channel [ch1] configuration not loaded")
 
-	id, err := toMSPSignerIdentityWithCertificateID(serialized, func(string) (bool, error) {
-		return false, lookupErr
-	})
+	ids := newSHA256CertIDs()
+	ids.IsIdemixMSPReturns(false, lookupErr)
+	id, err := toMSPSignerIdentityWithCertificateID(serialized, ids)
 
 	require.Nil(t, id, "no creator may be produced when the MSP type is unknown")
 	require.ErrorIs(t, err, lookupErr)
@@ -593,14 +615,14 @@ func TestToEndorserIdentityWithCertID(t *testing.T) {
 				require.NoError(t, err)
 				return view.Identity(raw)
 			}(),
-			expectedError: "failed to decode PEM certificate",
+			expectedError: "getting the certificate ID of an identity of MSP [Org2MSP]",
 		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			id, err := toEndorserIdentityWithCertID(tc.identity)
+			id, err := toEndorserIdentityWithCertID(tc.identity, newSHA256CertIDs())
 			if tc.expectedError != "" {
 				require.Error(t, err)
 				require.Contains(t, err.Error(), tc.expectedError)
@@ -612,64 +634,6 @@ func TestToEndorserIdentityWithCertID(t *testing.T) {
 			require.Equal(t, tc.expectedMSP, id.GetMspId())
 			require.Equal(t, tc.expectedCertID, id.GetCertificateId())
 			// Certificate bytes must be absent — only the hash is stored.
-			require.Empty(t, id.GetCertificate())
-		})
-	}
-}
-
-func TestPemToMSPIdentity(t *testing.T) {
-	t.Parallel()
-
-	certPEM, _ := mustSerializedIdentityWithRealCert(t, "Org3MSP")
-
-	block, _ := pem.Decode(certPEM)
-	require.NotNil(t, block)
-	digest := sha256.Sum256(block.Bytes)
-	expectedCertID := hex.EncodeToString(digest[:])
-
-	tests := []struct {
-		name           string
-		mspID          string
-		raw            []byte
-		expectedCertID string
-		expectedError  string
-	}{
-		{
-			name:           "success — SHA-256 cert-ID, no raw cert",
-			mspID:          "Org3MSP",
-			raw:            certPEM,
-			expectedCertID: expectedCertID,
-		},
-		{
-			name:          "nil PEM block",
-			mspID:         "Org3MSP",
-			raw:           []byte("this is not pem"),
-			expectedError: "failed to decode PEM certificate",
-		},
-		{
-			name:          "empty input",
-			mspID:         "Org3MSP",
-			raw:           []byte{},
-			expectedError: "failed to decode PEM certificate",
-		},
-	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			id, err := pemToMSPIdentity(tc.mspID, tc.raw)
-			if tc.expectedError != "" {
-				require.Error(t, err)
-				require.Contains(t, err.Error(), tc.expectedError)
-				require.Nil(t, id)
-				return
-			}
-
-			require.NoError(t, err)
-			require.NotNil(t, id)
-			require.Equal(t, tc.mspID, id.GetMspId())
-			require.Equal(t, tc.expectedCertID, id.GetCertificateId())
-			// The raw certificate bytes must not be embedded.
 			require.Empty(t, id.GetCertificate())
 		})
 	}
@@ -1003,7 +967,7 @@ func TestGetProposalResponse(t *testing.T) {
 		sp, err := newSignedProposal(signedProposal)
 		require.NoError(t, err)
 
-		tx := &Transaction{TTxID: "tx1", signedProposal: sp, rwSetHandle: fakeRWSet}
+		tx := &Transaction{TTxID: "tx1", signedProposal: sp, rwSetHandle: fakeRWSet, channel: endorsingChannel()}
 		resp, err := tx.getProposalResponse(t.Context(), fakeSigner)
 		require.NoError(t, err)
 		require.NotNil(t, resp)
@@ -1115,6 +1079,7 @@ func TestEndorseProposalResponseWithIdentity(t *testing.T) {
 				channel: func() *fdrivermock.Channel {
 					ch := &fdrivermock.Channel{}
 					ch.MetadataServiceReturns(&fdrivermock.MetadataService{})
+					ch.ChannelMembershipReturns(newSHA256CertIDs())
 					return ch
 				}(),
 			}
@@ -1381,6 +1346,7 @@ func BenchmarkTransactionBytes(b *testing.B) {
 func endorsingChannel() *fdrivermock.Channel {
 	ch := &fdrivermock.Channel{}
 	ch.MetadataServiceReturns(&fdrivermock.MetadataService{})
+	ch.ChannelMembershipReturns(newSHA256CertIDs())
 	return ch
 }
 
@@ -1622,6 +1588,20 @@ func TestGetProposalResponseErrors(t *testing.T) {
 			expectedError: "converting signer identity to msp identity",
 		},
 		{
+			name: "no certificate ID for the creator",
+			setup: func(tx *Transaction) {
+				rws := &fdrivermock.RWSet{}
+				rws.BytesReturns(rawTx, nil)
+				tx.rwSetHandle = rws
+			},
+			signer: &testSerializableSigner{creator: func() []byte {
+				raw, err := proto.Marshal(&fmsppb.SerializedIdentity{Mspid: "Org1MSP", IdBytes: []byte("not-pem")})
+				require.NoError(t, err)
+				return raw
+			}()},
+			expectedError: "getting the certificate ID of an identity of MSP [Org1MSP]",
+		},
+		{
 			name: "sign fails",
 			setup: func(tx *Transaction) {
 				rws := &fdrivermock.RWSet{}
@@ -1636,7 +1616,7 @@ func TestGetProposalResponseErrors(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			tx := &Transaction{TTxID: "tx1", signedProposal: sp}
+			tx := &Transaction{TTxID: "tx1", signedProposal: sp, channel: endorsingChannel()}
 			tc.setup(tx)
 			resp, err := tx.getProposalResponse(t.Context(), tc.signer)
 			require.ErrorContains(t, err, tc.expectedError)
@@ -2083,6 +2063,7 @@ func TestCancelledContextStopsEndorsementAndStoreTransient(t *testing.T) {
 		require.NoError(t, err)
 		ch := &fdrivermock.Channel{}
 		ch.MetadataServiceReturns(honoring())
+		ch.ChannelMembershipReturns(newSHA256CertIDs())
 		tx := &Transaction{
 			TTxID: "tx1", TNonce: []byte("nonce"), TCreator: creator, TChannel: "channel1",
 			TChaincode: "cc", TFunction: "invoke",

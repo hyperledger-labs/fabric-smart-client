@@ -10,9 +10,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
-	"encoding/pem"
 
 	"github.com/Chaguar/common/api/applicationpb"
 	"github.com/Chaguar/common/api/msppb"
@@ -692,7 +690,11 @@ func (t *Transaction) getProposalResponse(ctx context.Context, signer view.Seria
 	}
 
 	// convert serialized identity to the msppb.Identity expected by Chaguar
-	signerIdentity, err := toEndorserIdentityWithCertID(creator)
+	ids, err := channelCertificateIDs(t.channel)
+	if err != nil {
+		return nil, err
+	}
+	signerIdentity, err := toEndorserIdentityWithCertID(creator, ids)
 	if err != nil {
 		return nil, errors.Wrap(err, "converting signer identity to msp identity")
 	}
@@ -741,24 +743,40 @@ func (t *Transaction) getProposalResponse(ctx context.Context, signer view.Seria
 	}, nil
 }
 
+// certificateIDs is what the Chaguar identity conversions need from a channel
+// membership; the Chaguar channel membership implements it.
+type certificateIDs interface {
+	IsIdemixMSP(mspID string) (bool, error)
+	CertificateID(serializedIdentity []byte) (string, error)
+}
+
+// channelCertificateIDs returns the membership of ch as a certificateIDs.
+func channelCertificateIDs(ch driver.Channel) (certificateIDs, error) {
+	ids, ok := ch.ChannelMembership().(certificateIDs)
+	if !ok {
+		return nil, errors.Errorf("channel membership of [%s] does not compute certificate IDs", ch.Name())
+	}
+	return ids, nil
+}
+
 // toMSPSignerIdentityWithCertificateID is the serializing counterpart of
 // toEndorserIdentityWithCertID. It differs in two ways:
 //   - It returns the proto-marshaled bytes of the resulting msppb.Identity
 //     rather than a pointer, making it suitable for direct use in a
 //     SignatureHeader.Creator field.
-//   - When the identity's MSP is an Idemix MSP (as determined by idemixMSP),
+//   - When the identity's MSP is an Idemix MSP (as determined by ids),
 //     the original identity bytes are returned unchanged, because Idemix
-//     identities carry no X.509 certificate to hash. If idemixMSP cannot
+//     identities carry no X.509 certificate to identify. If ids cannot
 //     answer, the error is propagated rather than defaulting to the X.509
 //     encoding.
-func toMSPSignerIdentityWithCertificateID(identity view.Identity, idemixMSP func(mspID string) (bool, error)) ([]byte, error) {
+func toMSPSignerIdentityWithCertificateID(identity view.Identity, ids certificateIDs) ([]byte, error) {
 	sID := &fmsppb.SerializedIdentity{}
 	if err := proto.Unmarshal(identity, sID); err != nil {
 		return nil, errors.Wrap(err, "unmarshal serialized identity")
 	}
 	// Fail rather than guess: an unknown answer here would silently select the
 	// X.509 encoding below for what may be an Idemix identity.
-	isIdemix, err := idemixMSP(sID.GetMspid())
+	isIdemix, err := ids.IsIdemixMSP(sID.GetMspid())
 	if err != nil {
 		return nil, errors.Wrapf(err, "determining whether MSP [%s] is idemix", sID.GetMspid())
 	}
@@ -767,42 +785,25 @@ func toMSPSignerIdentityWithCertificateID(identity view.Identity, idemixMSP func
 		return identity, nil
 	}
 
-	id, err := pemToMSPIdentity(sID.GetMspid(), sID.GetIdBytes())
+	id, err := toEndorserIdentityWithCertID(identity, ids)
 	if err != nil {
 		return nil, errors.Wrap(err, "converting signer identity to msp identity")
 	}
 	return proto.Marshal(id)
 }
 
-// toEndorserIdentityWithCertID converts a serialized MSP identity to an
-// msppb.Identity that uses a SHA-256 hash of the DER-encoded certificate as the
-// creator. This matches the cached-identity format expected by Chaguar committers,
-// which look up the identity by cert hash rather than the full certificate bytes.
-// The hash must be consistent with the IdentityIdentifierHashFunction configured
-// in the committer's MSP (default: SHA-256 of cert.Raw).
-func toEndorserIdentityWithCertID(identity view.Identity) (*msppb.Identity, error) {
+// toEndorserIdentityWithCertID converts a serialized X.509 MSP identity to an
+// msppb.Identity that names the certificate by the ID ids gives it, the ID the
+// channel MSP computes. Chaguar committers look the identity up by this ID
+// instead of carrying the full certificate.
+func toEndorserIdentityWithCertID(identity view.Identity, ids certificateIDs) (*msppb.Identity, error) {
 	sID := &fmsppb.SerializedIdentity{}
 	if err := proto.Unmarshal(identity, sID); err != nil {
 		return nil, errors.Wrap(err, "unmarshal serialized identity")
 	}
-
-	return pemToMSPIdentity(sID.GetMspid(), sID.GetIdBytes())
-}
-
-// pemToMSPIdentity decodes a PEM-encoded X.509 certificate and constructs an
-// msppb.Identity that identifies the signer by a SHA-256 hash of the
-// DER-encoded certificate bytes (hex-encoded). The returned Identity uses the
-// cached-identity (certificate-ID) format expected by Chaguar committers and
-// contains no raw certificate bytes, keeping the SignatureHeader compact.
-//
-// id is the MSP identifier string (e.g. "Org1MSP").
-// raw must be a PEM block whose Bytes field contains the DER-encoded cert.
-func pemToMSPIdentity(id string, raw []byte) (*msppb.Identity, error) {
-	block, _ := pem.Decode(raw)
-	if block == nil {
-		return nil, errors.New("failed to decode PEM certificate")
+	certID, err := ids.CertificateID(identity)
+	if err != nil {
+		return nil, errors.Wrapf(err, "getting the certificate ID of an identity of MSP [%s]", sID.GetMspid())
 	}
-	digest := sha256.Sum256(block.Bytes)
-	certID := hex.EncodeToString(digest[:])
-	return msppb.NewIdentityWithIDOfCert(id, certID), nil
+	return msppb.NewIdentityWithIDOfCert(sID.GetMspid(), certID), nil
 }

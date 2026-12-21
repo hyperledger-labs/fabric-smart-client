@@ -31,7 +31,7 @@ import (
 func mustEndorserAndIdentity(t *testing.T, mspID string) ([]byte, *msppb.Identity) {
 	t.Helper()
 	_, serialized := mustSerializedIdentityWithRealCert(t, mspID)
-	identity, err := toEndorserIdentityWithCertID(view.Identity(serialized))
+	identity, err := toEndorserIdentityWithCertID(view.Identity(serialized), newSHA256CertIDs())
 	require.NoError(t, err)
 	return serialized, identity
 }
@@ -260,6 +260,34 @@ func TestVerifyEndorsementGetVerifierFails(t *testing.T) {
 	require.Contains(t, err.Error(), "getting verifier")
 }
 
+// An endorser that is not an X.509 identity, such as an Idemix one, is refused
+// even when its signature verifies and its endorsement claims its MSP: a Chaguar
+// endorsement names a certificate.
+func TestVerifyEndorsementRejectsNonX509Endorser(t *testing.T) {
+	t.Parallel()
+	rawTx, err := proto.Marshal(sampleTx("ns1", "key1", "value1"))
+	require.NoError(t, err)
+	endorser, err := proto.Marshal(&fmsppb.SerializedIdentity{Mspid: "IdemixOrgMSP", IdBytes: []byte("idemix-identity")})
+	require.NoError(t, err)
+	pr, err := NewProposalResponseFromResponse(&pb.ProposalResponse{
+		Payload: rawTx,
+		Endorsement: &pb.Endorsement{
+			Endorser: endorser,
+			Signature: mustSerializedEndorsements(t, []*applicationpb.Endorsements{
+				namespaceEndorsementWithIdentity(msppb.NewIdentity("IdemixOrgMSP", endorser), "sig-idemix"),
+			}),
+		},
+		Response: &pb.Response{Payload: []byte("tx1")},
+	})
+	require.NoError(t, err)
+
+	fakeProvider := &fdrivermock.VerifierProvider{}
+	fakeProvider.GetVerifierReturns(&vmock.Verifier{}, nil)
+
+	err = pr.VerifyEndorsement(fakeProvider)
+	require.ErrorContains(t, err, "endorser of MSP [IdemixOrgMSP] is not an X.509 identity")
+}
+
 // TestVerifyEndorsementInvalidPayload verifies that verification fails when the
 // proposal response payload is not a valid serialized tx.
 func TestVerifyEndorsementInvalidPayload(t *testing.T) {
@@ -354,11 +382,12 @@ func TestVerifyEndorsementMissingNamespaceEndorsement(t *testing.T) {
 	tx := sampleTx("ns1", "key1", "value1")
 	rawTx, err := proto.Marshal(tx)
 	require.NoError(t, err)
+	endorser, _ := mustEndorserAndIdentity(t, "Org1MSP")
 
 	pr, err := NewProposalResponseFromResponse(&pb.ProposalResponse{
 		Payload: rawTx,
 		Endorsement: &pb.Endorsement{
-			Endorser: mustSerializedIdentity(t, "Org1MSP"),
+			Endorser: endorser,
 			Signature: mustSerializedEndorsements(t, []*applicationpb.Endorsements{
 				{},
 			}),

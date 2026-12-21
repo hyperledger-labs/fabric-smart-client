@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/membership"
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -40,7 +41,7 @@ func TestEnvelopeTxIDPassesOrdererCheck(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			tmpl, fakeFNS := envelopeReadyTx(t)
-			membership := &fdrivermock.ChannelMembership{}
+			membership := newSHA256CertIDs()
 			membership.IsIdemixMSPReturns(tc.idemix, nil)
 			ch := &fdrivermock.Channel{}
 			ch.ChannelMembershipReturns(membership)
@@ -68,14 +69,14 @@ func TestEnvelopeTxIDPassesOrdererCheck(t *testing.T) {
 // x509Network returns a network service whose channel has an X.509 membership, with a Manager
 // as its transaction manager.
 func x509Network() (*fdrivermock.FabricNetworkService, *fdrivermock.ChannelMembership) {
-	membership := &fdrivermock.ChannelMembership{}
+	membership := newSHA256CertIDs()
 	ch := &fdrivermock.Channel{}
 	ch.NameReturns("testchannel")
 	ch.ChannelMembershipReturns(membership)
 	fns := &fdrivermock.FabricNetworkService{}
 	fns.ChannelReturns(ch, nil)
 	fns.TransactionManagerReturns(NewManager(fns))
-	return fns, membership
+	return fns, membership.ChannelMembership
 }
 
 // Manager.ComputeTxID gives the txID the factory derives, so an application can compute a
@@ -97,6 +98,22 @@ func TestManagerComputeTxIDMatchesFactory(t *testing.T) {
 	membership.IsIdemixMSPReturns(false, driver.ErrNotInitialized)
 	_, err = fns.TransactionManager().ComputeTxID(id)
 	require.ErrorIs(t, err, driver.ErrNotInitialized)
+}
+
+// The Chaguar channel membership is what channelCertificateIDs asserts to.
+var _ certificateIDs = (*membership.Service)(nil)
+
+// A channel membership that does not compute certificate IDs gives no txID: FSC never
+// falls back to hashing the certificate itself.
+func TestComputeTxIDNeedsCertificateIDs(t *testing.T) {
+	t.Parallel()
+	_, creator := mustSerializedIdentityWithRealCert(t, "Org1MSP")
+	ch := &fdrivermock.Channel{}
+	ch.NameReturns("testchannel")
+	ch.ChannelMembershipReturns(&fdrivermock.ChannelMembership{})
+
+	_, err := computeTxID(ch, []byte("nonce"), creator)
+	require.ErrorContains(t, err, "channel membership of [testchannel] does not compute certificate IDs")
 }
 
 // ValidateReceived accepts the txID the factory derives for a Chaguar transaction and refuses
