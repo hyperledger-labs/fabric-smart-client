@@ -118,8 +118,12 @@ type ChaincodeDiscover struct {
 	driver.ChaincodeDiscover
 }
 
-// Call invokes the discovery service and returns the discovered peers. The query ends
-// when ctx does, or when the channel's discovery timeout expires, whichever is first.
+// Call invokes the discovery service and returns the discovered endorsers. It drops peers
+// the channel's membership does not recognize, which can leave a set that no longer
+// satisfies the chaincode's endorsement policy; with WithImplicitCollections, an
+// organization left without peers is an error. It ends when ctx does; otherwise the query
+// and the wait for the channel configuration are each bounded by the channel's discovery
+// timeout.
 func (d *ChaincodeDiscover) Call(ctx context.Context) ([]driver.DiscoveredPeer, error) {
 	return d.ChaincodeDiscover.Call(ctx)
 }
@@ -226,7 +230,9 @@ func (i *ChaincodeInvocation) WithEndorsersByConnConfig(ccs ...*grpcconn.Connect
 	return i
 }
 
-// WithImplicitCollections adds the implicit collections of the given MSP IDs.
+// WithImplicitCollections selects as endorsers the peers of the given MSPs, as the
+// implicit collections of those organizations require; it replaces the MSPs of an earlier
+// call and takes precedence over [ChaincodeInvocation.WithEndorsersByMSPIDs].
 func (i *ChaincodeInvocation) WithImplicitCollections(mspIDs ...string) *ChaincodeInvocation {
 	i.invocation.WithImplicitCollections(mspIDs...)
 	return i
@@ -340,7 +346,9 @@ func (q *ChaincodeQuery) WithEndorsersByConnConfig(ccs ...*grpcconn.ConnectionCo
 	return q
 }
 
-// WithImplicitCollections adds the implicit collections of the given MSP IDs.
+// WithImplicitCollections selects as endorsers the peers of the given MSPs, as the
+// implicit collections of those organizations require; it replaces the MSPs of an earlier
+// call and takes precedence over [ChaincodeQuery.WithEndorsersByMSPIDs].
 func (q *ChaincodeQuery) WithImplicitCollections(mspIDs ...string) *ChaincodeQuery {
 	q.invocation.WithImplicitCollections(mspIDs...)
 	return q

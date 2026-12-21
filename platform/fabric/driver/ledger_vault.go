@@ -31,13 +31,15 @@ type VersionedResultsIterator = iterators.Iterator[*VaultRead]
 // Implemented by FSC only; methods may be added in minor releases.
 type QueryExecutor interface {
 	// GetState returns the committed value and version of key in namespace, or nil if
-	// the key does not exist.
+	// the key does not exist. A deleted key may come back as a VaultRead with empty
+	// Raw instead of nil, so callers treat both alike.
 	GetState(ctx context.Context, namespace vstore.Namespace, key vstore.PKey) (*VaultRead, error)
 	// GetStateMetadata returns the committed metadata and version of key in
 	// namespace. A driver that stores no metadata returns nil metadata.
 	GetStateMetadata(ctx context.Context, namespace vstore.Namespace, key vstore.PKey) (vstore.Metadata, RawVersion, error)
 	// GetStateRange returns the states of namespace with keys in r, sorted by key in
-	// byte order, or an error if the driver has no range queries.
+	// byte order, or an error if the driver has no range queries. The results may
+	// include deleted keys, with empty Raw.
 	GetStateRange(ctx context.Context, namespace vstore.Namespace, r vstore.KeyRange) (VersionedResultsIterator, error)
 	// Done releases the query executor.
 	Done() error

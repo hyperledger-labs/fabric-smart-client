@@ -105,8 +105,9 @@ func (v *QueryView) WithChannel(name string) *QueryView {
 	return v
 }
 
-// WithMatchEndorsementPolicy queries a set of peers that satisfies the
-// endorsement policy of the chaincode.
+// WithMatchEndorsementPolicy queries the endorsers discovery returns for the
+// chaincode instead of every peer. Discovery drops peers the channel does not
+// recognize, so the set may not satisfy the endorsement policy.
 func (v *QueryView) WithMatchEndorsementPolicy() *QueryView {
 	v.invokeCall.MatchEndorsementPolicy = true
 	return v
@@ -119,8 +120,8 @@ func (v *QueryView) WithEndorsersByMSPIDs(mspIDs ...string) *QueryView {
 	return v
 }
 
-// WithEndorsersFromMyOrg restricts the endorsing peers to those of the node's
-// organization.
+// WithEndorsersFromMyOrg restricts the endorsing peers to those of the signer's
+// MSP, unless WithEndorsersByMSPIDs names the MSPs.
 func (v *QueryView) WithEndorsersFromMyOrg() *QueryView {
 	v.invokeCall.EndorsersFromMyOrg = true
 	return v

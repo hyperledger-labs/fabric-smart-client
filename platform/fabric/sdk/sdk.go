@@ -90,8 +90,9 @@ func (m *Module) Install(c *dig.Container, cfg vdriver.ConfigService) error {
 // Init checks that every Fabric store has an in-tree driver for its persistence type, opens the
 // endorse tx, metadata and envelope stores under ctx, registers
 // the services that views look up in the registry, and opens the configured Fabric networks
-// under ctx: it sets the default processor of each network and opens its channels, which opens
-// their stores and replays their configuration. Modules initialize bottom-up and start
+// under ctx: it sets the default processor of each network and opens its channels; a Fabric
+// channel also opens its stores and replays its configuration. It opens the configured
+// Chaguar networks the same way. Modules initialize bottom-up and start
 // top-down, so a module above this one finds the channels open in its own Init and Start, and
 // can configure them before PostStart delivers blocks.
 func (m *Module) Init(ctx context.Context, c *dig.Container) error {

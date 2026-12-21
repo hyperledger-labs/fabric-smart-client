@@ -127,7 +127,9 @@ func (r *ProposalResponse) Payload() []byte {
 	return r.pr.Payload()
 }
 
-// EndorserSignature returns the endorser's signature.
+// EndorserSignature returns the endorser's signature material, as
+// [driver.ProposalResponse.EndorserSignature] describes: on Chaguar it is the
+// serialized per-namespace endorsements.
 func (r *ProposalResponse) EndorserSignature() []byte {
 	return r.pr.EndorserSignature()
 }
@@ -143,8 +145,10 @@ func (r *ProposalResponse) Bytes() ([]byte, error) {
 	return r.pr.Bytes()
 }
 
-// VerifyEndorsement returns nil if the endorser's signature is valid, as checked with
-// the verifier that provider returns for the endorser, and an error otherwise.
+// VerifyEndorsement returns nil if the driver accepts the endorsement, with the
+// signatures checked by the verifier that provider returns for the endorser, and an
+// error otherwise; see [driver.ProposalResponse.VerifyEndorsement] for what Chaguar also
+// requires. It does not check which transaction the response endorses.
 func (r *ProposalResponse) VerifyEndorsement(provider driver.VerifierProvider) error {
 	return r.pr.VerifyEndorsement(provider)
 }
@@ -184,8 +188,9 @@ func (p *SignedProposal) Signature() []byte {
 	return p.s.Signature()
 }
 
-// ProposalHash returns the hash of the proposal, which the payload of each endorsement
-// carries.
+// ProposalHash returns the Fabric proposal hash, which covers the proposal without its
+// transient data. Fabric endorsements carry it in their payload; Chaguar endorsements do
+// not.
 func (p *SignedProposal) ProposalHash() []byte {
 	return p.s.ProposalHash()
 }
@@ -281,8 +286,9 @@ func (t *Transaction) SetFromBytes(raw []byte) error {
 	return t.tx.SetFromBytes(raw)
 }
 
-// SetFromEnvelopeBytes sets the transaction to the one in raw, a serialized envelope. It
-// fails if the proposal hash in the endorsed payload differs from the envelope's proposal
+// SetFromEnvelopeBytes sets the transaction to the one in raw, a serialized Fabric
+// endorser-transaction envelope; on Chaguar this excludes the envelope
+// [Transaction.Envelope] returns. It fails if the proposal hash in the endorsed payload differs from the envelope's proposal
 // hash; it does not verify the endorsement signatures.
 func (t *Transaction) SetFromEnvelopeBytes(raw []byte) error {
 	return t.tx.SetFromEnvelopeBytes(raw)
@@ -474,8 +480,10 @@ func (t *TransactionManager) NewTransaction(ctx context.Context, opts ...Transac
 	}, nil
 }
 
-// NewTransactionFromBytes decodes a transaction from its serialized form. It
-// does not validate data received from a peer; use endorser.ValidateReceived.
+// NewTransactionFromBytes decodes a transaction from its serialized form. The
+// transaction is bound to the channel raw names; the channel opts name must exist
+// on this network but does not pick the result's channel. It does not validate
+// data received from a peer; use endorser.ValidateReceived.
 func (t *TransactionManager) NewTransactionFromBytes(ctx context.Context, raw []byte, opts ...TransactionOption) (*Transaction, error) {
 	options, err := t.compile(opts)
 	if err != nil {
@@ -498,7 +506,9 @@ func (t *TransactionManager) NewTransactionFromBytes(ctx context.Context, raw []
 }
 
 // NewTransactionFromEnvelopeBytes decodes the transaction in raw, a serialized
-// envelope, on the channel opts name. It does not validate data received from a peer.
+// envelope, as [Transaction.SetFromEnvelopeBytes] does. The transaction is bound to
+// the envelope's channel; the channel opts name must exist on this network but does
+// not pick the result's channel. It does not validate data received from a peer.
 func (t *TransactionManager) NewTransactionFromEnvelopeBytes(ctx context.Context, raw []byte, opts ...TransactionOption) (*Transaction, error) {
 	options, err := t.compile(opts)
 	if err != nil {
@@ -540,7 +550,8 @@ func (m *MetadataService) Exists(ctx context.Context, txid string) bool {
 	return m.ms.Exists(ctx, txid)
 }
 
-// StoreTransient stores transientMap as the transient data of txid.
+// StoreTransient stores transientMap as the transient data of txid. If txid
+// already has transient data, it keeps the stored data and returns nil.
 func (m *MetadataService) StoreTransient(ctx context.Context, txid string, transientMap TransientMap) error {
 	return m.ms.StoreTransient(ctx, txid, driver.TransientMap(transientMap))
 }

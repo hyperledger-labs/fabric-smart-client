@@ -79,8 +79,9 @@ func NewRWSet(rws driver.RWSet) *RWSet {
 }
 
 // Equals returns nil if rws, a [*RWSet], holds the same reads, writes and
-// metadata writes as r, restricted to the namespaces nss when given. Otherwise
-// the error names the first namespace or key that differs, never a value.
+// metadata writes as r, restricted to the namespaces nss when given; on Chaguar
+// the namespace versions must match too. Otherwise the error names the first
+// namespace or key that differs, never a value.
 func (r *RWSet) Equals(rws any, nss ...string) error {
 	rw, ok := rws.(*RWSet)
 	if !ok {
@@ -155,18 +156,23 @@ func (v *Vault) InspectRWSet(ctx context.Context, rwset []byte, namespaces ...st
 	return &RWSet{RWSet: rws}, nil
 }
 
-// StoreEnvelope stores env, a serialized envelope, under the transaction id id.
+// StoreEnvelope stores env, a serialized envelope, under the transaction id id. If id
+// already has an envelope, it keeps the stored one and returns nil for the same bytes and
+// an error wrapping the storage driver's ErrConflict for different ones.
 func (v *Vault) StoreEnvelope(ctx context.Context, id string, env []byte) error {
 	return v.envelopeService.StoreEnvelope(ctx, id, env)
 }
 
 // StoreTransaction stores raw, a serialized transaction, under the transaction
-// id id.
+// id id. If id already has a transaction, it keeps the stored one and returns nil
+// when both endorse the same proposal with the same results, and an error
+// wrapping the storage driver's ErrConflict otherwise.
 func (v *Vault) StoreTransaction(ctx context.Context, id string, raw []byte) error {
 	return v.transactionService.StoreTransaction(ctx, id, raw)
 }
 
-// StoreTransient stores tm as the transient data of the transaction id.
+// StoreTransient stores tm as the transient data of the transaction id. If id
+// already has transient data, it keeps the stored data and returns nil.
 func (v *Vault) StoreTransient(ctx context.Context, id string, tm TransientMap) error {
 	return v.metadataService.StoreTransient(ctx, id, driver.TransientMap(tm))
 }

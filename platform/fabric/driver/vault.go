@@ -18,9 +18,10 @@ import (
 //
 // Implemented by FSC only; methods may be added in minor releases.
 type Vault interface {
-	// NewQueryExecutor gives handle to a query executor.
-	// A client can obtain more than one 'QueryExecutor's for parallel execution.
-	// Any synchronization should be performed at the implementation level if required.
+	// NewQueryExecutor gives handle to a query executor. Query executors may
+	// exclude each other: on Fabric the first read of one waits until every other
+	// query executor that has read is Done, so a goroutine must not read from a
+	// second one before calling Done on the first.
 	NewQueryExecutor(ctx context.Context) (QueryExecutor, error)
 
 	// NewRWSet returns a RWSet for this ledger.

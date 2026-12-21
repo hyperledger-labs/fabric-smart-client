@@ -23,7 +23,8 @@ type Delivery struct {
 
 // ScanBlock invokes callback on each block of the channel, starting from the genesis block.
 // It does not stop at the current height: it blocks, waiting for new blocks, until callback
-// returns true or an error, or ctx ends.
+// returns true or an error, or ctx ends. After a reconnect the last block received is
+// delivered again, so callback must tolerate seeing a block twice.
 func (d *Delivery) ScanBlock(ctx context.Context, callback driver.BlockCallback) error {
 	return d.delivery.ScanBlock(ctx, callback)
 }
@@ -35,7 +36,8 @@ func (d *Delivery) ScanBlockFrom(ctx context.Context, block uint64, callback dri
 
 // Scan invokes callback on each transaction of the channel, in block order, starting from
 // the block containing the passed transaction id, or from the genesis block if txID is
-// empty. It blocks as ScanBlock does, until callback returns true or an error, or ctx ends.
+// empty, a configuration transaction, or not found on the ledger. It blocks and redelivers
+// as ScanBlock does, until callback returns true or an error, or ctx ends.
 // It skips transactions whose header type the channel does not accept, an invalid envelope
 // shadowed by a valid one with the same txID in its block, and an invalid transaction that
 // does not parse; a valid transaction that does not parse ends the scan with an error.

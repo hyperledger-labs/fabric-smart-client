@@ -294,8 +294,9 @@ func (n *Namespace) GetOutputAt(ctx context.Context, index int, state any) error
 
 // GetInputAt populates the passed state with the content of the input in the passed position.
 // The content of the input is loaded from the vault. For a state written with [WithHashHiding],
-// the vault holds a digest and the preimage comes from the transaction's transient data;
-// GetInputAt returns an error if the preimage does not hash to the digest.
+// the vault holds a digest and the preimage comes from the transaction's transient data or,
+// if that has none for the key, from the metadata this node holds for it; GetInputAt returns
+// an error if the preimage does not hash to the digest.
 //
 // Positions follow the order of the transaction's read-write set. Only the node
 // that built the transaction sees the order in which the states were added; a
@@ -322,9 +323,8 @@ func (n *Namespace) GetInputAt(ctx context.Context, index int, state any) error 
 		}
 		k = k2
 		raw = v
-		// TODO: certified inputs and hash hiding do not compose. flag=false returns a
-		// nil mapping without consulting the RWSet, so the `_root_` preimage is never
-		// recovered, raw stays the digest, and the Unmarshal below fails.
+		// A certified input skips the vault lookup: a hash-hidden one decodes only if
+		// the transient input slot, which AddInputByLinearID fills, carries its mapping.
 		flag = false
 	}
 

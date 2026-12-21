@@ -25,8 +25,9 @@ func newCommitter(ch driver.Channel) *Committer {
 // ProcessNamespace registers namespaces whose transactions are committed even if this node
 // holds no record of them, such as transactions it did not take part in. On a Fabric
 // network, a node that lost its vault replays the channel from the genesis block and
-// rebuilds only the transactions of a registered namespace. On a Chaguar network it does
-// nothing and returns nil.
+// rebuilds the transactions of a registered namespace, together with those whose envelope
+// it already stores and those that read a key containing "initialized". On a Chaguar network
+// it does nothing and returns nil.
 func (c *Committer) ProcessNamespace(nss ...string) error {
 	return c.committer.ProcessNamespace(nss...)
 }

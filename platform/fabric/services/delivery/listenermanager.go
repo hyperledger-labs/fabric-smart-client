@@ -102,8 +102,10 @@ type ListenerManagerConfig struct {
 	// BlockProcessParallelism is how many blocks are processed at once; 0 or 1
 	// processes them one at a time.
 	BlockProcessParallelism int
-	// ListenerTimeout is how long a listener waits before the manager looks
-	// its transaction up on the ledger; 0 lets it wait until it is removed.
+	// ListenerTimeout is about how long the listeners of an ID wait before the
+	// manager looks the ID up on the ledger, counted from the first listener
+	// registered for it. The manager checks once per ListenerTimeout, so the
+	// lookup can come up to twice that late; 0 lets them wait until removed.
 	ListenerTimeout time.Duration
 	// LRUSize is how many recent events the cache keeps when it drops the
 	// oldest. If LRUSize or LRUBuffer is not positive, the cache is unbounded.
@@ -294,7 +296,8 @@ func (m *ListenerManager[T]) onBlock(ctx context.Context, block *cb.Block) {
 
 // AddEventListener registers e for the event with ID id. If the manager already
 // holds that event, it notifies e on a new goroutine and does not register it;
-// otherwise e is notified once, for the next event with that ID, and then
+// otherwise e is notified of the events with that ID in the next block that has
+// one, once per namespace the mapper returns and whatever e's namespace, and then
 // removed. If the manager's configuration sets a ListenerTimeout and no event
 // arrives in time, e is notified of the event its [QueryByIDService] finds
 // instead, or registered again if it finds none. A caller that stops waiting
@@ -330,7 +333,8 @@ func (m *ListenerManager[T]) addEventListenerLocked(id EventID, e ListenerEntry[
 
 // AddPermanentEventListener registers e for every event with ID id, until
 // [ListenerManager.RemoveEventListener] removes it. If the manager already holds
-// that event, it also notifies e of it on a new goroutine.
+// that event, it also notifies e of it on a new goroutine. After a delivery
+// reconnect, e can be notified of the same event twice.
 func (m *ListenerManager[T]) AddPermanentEventListener(id EventID, e ListenerEntry[T]) error {
 	m.mu.Lock()
 	m.logger.Debugf("checking if value has been added meanwhile for [%s]", id)

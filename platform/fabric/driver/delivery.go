@@ -28,12 +28,14 @@ type BlockCallback func(context.Context, *cb.Block) (bool, error)
 //
 // Implemented by FSC only; methods may be added in minor releases.
 type Delivery interface {
-	// Start starts the delivery process
+	// Start starts the channel's background block delivery. A driver without one,
+	// such as Chaguar, does nothing and returns nil.
 	Start(ctx context.Context) error
 
 	// ScanBlock invokes callback on each block of the channel, starting from the genesis
 	// block. It does not stop at the current height: it blocks, waiting for new blocks,
-	// until callback returns true or an error, or ctx ends.
+	// until callback returns true or an error, or ctx ends. After a reconnect the last
+	// block received is delivered again, so callback must tolerate seeing a block twice.
 	ScanBlock(ctx context.Context, callback BlockCallback) error
 
 	// ScanBlockFrom is ScanBlock starting from the block with the passed number.
@@ -41,7 +43,8 @@ type Delivery interface {
 
 	// Scan invokes callback on each transaction of the channel, in block order, starting from
 	// the block containing the passed transaction id, or from the genesis block if txID is
-	// empty. It blocks as ScanBlock does, until callback returns true or an error, or ctx
+	// empty, a configuration transaction, or not found on the ledger. It blocks and
+	// redelivers as ScanBlock does, until callback returns true or an error, or ctx
 	// ends. It skips transactions whose header type the channel does not accept, an invalid
 	// envelope shadowed by a valid one with the same txID in its block, and an invalid
 	// transaction that does not parse; a valid transaction that does not parse ends the scan

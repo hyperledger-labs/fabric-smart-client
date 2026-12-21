@@ -69,7 +69,9 @@ func (f *finalityView) Call(viewCtx view.Context) (any, error) {
 }
 
 // NewFinalityView returns a view that waits until tx is final on its channel, or the view
-// context ends, and returns the error of a transaction that is not valid.
+// context ends, and returns the error of a transaction that is not valid. On Fabric it also
+// gives up when the channel's finality timeout elapses, as [driver.Finality.IsFinal]
+// describes.
 func NewFinalityView(tx *Transaction) view.View {
 	return &finalityView{Finality: &Finality{TxID: tx.ID(), Network: tx.Network(), Channel: tx.Channel()}}
 }

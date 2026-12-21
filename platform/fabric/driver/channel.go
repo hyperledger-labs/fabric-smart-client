@@ -35,7 +35,8 @@ type Channel interface {
 	// ChannelMembership returns the membership of this channel.
 	ChannelMembership() ChannelMembership
 
-	// ChaincodeManager returns the chaincodes of this channel.
+	// ChaincodeManager returns the chaincodes of this channel, or nil on a driver
+	// without chaincodes, such as Chaguar.
 	ChaincodeManager() ChaincodeManager
 
 	// RWSetLoader returns the loader of the read-write sets of this channel's

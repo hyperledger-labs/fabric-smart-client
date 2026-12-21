@@ -39,7 +39,8 @@ var ErrFinalityTimeout = errors.New("finality timeout")
 // of a transaction that committed as valid, such as the DUPLICATE_TXID of the
 // peer that IsFinal asks on Fabric.
 //
-// On Fabric, Invalid is this node's verdict. A transaction that Fabric
+// On Fabric, Invalid is this node's verdict or, for a transaction its vault
+// does not know, the verdict of the peer IsFinal asks. A transaction that Fabric
 // committed as valid is Invalid on a node that refused to commit it because
 // its read-write set does not match the endorsed one or another envelope is
 // stored under its ID; only a faulty or dishonest endorser causes this. A
@@ -47,8 +48,9 @@ var ErrFinalityTimeout = errors.New("finality timeout")
 // envelope under its ID becomes Valid if a later block orders it as valid.
 var ErrTransactionInvalid = errors.New("transaction invalid")
 
-// ErrNotInitialized signals that a service cannot answer yet because the
-// configuration it depends on has not been loaded.
+// ErrNotInitialized signals that a service cannot answer yet because something
+// it depends on, typically the channel configuration, has not been supplied
+// yet.
 //
 // This is a transient startup condition, not a permanent failure: channel
 // configuration is loaded asynchronously after the owning service is
@@ -70,6 +72,6 @@ var ErrNotInitialized = errors.New("not initialized")
 // a later configuration update is accepted, so a caller should surface it rather
 // than either retrying in a loop or treating the node as dead.
 //
-// The error returned by the update that was refused is wrapped, so the reason
-// travels with the sentinel.
+// The error text names the reason the most recent update was refused; the
+// refusing error itself is not in the error chain.
 var ErrConfigRejected = errors.New("configuration rejected")
