@@ -22,6 +22,7 @@ import (
 	iendpoint "github.com/hyperledger-labs/fabric-smart-client/internal/view/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/events/simple"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/id/kms/file"
+	kmspkcs11 "github.com/hyperledger-labs/fabric-smart-client/internal/view/id/kms/pkcs11"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/id/x509"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/sigconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/schema"
@@ -107,6 +108,7 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 		// context.
 		c.Provide(newKMSDriver),
 		c.Provide(file.NewDriver, dig.Group(KMSDriversGroup)),
+		c.Provide(func(cs driver.ConfigService) kmsdriver.NamedDriver { return kmspkcs11.NewDriver(cs) }, dig.Group(KMSDriversGroup)),
 		c.Provide(
 			Identity[*id.Service](),
 			dig.As(new(iendpoint.IdentityService), new(viewgrpcserver.IdentityProvider), new(iviewservice.IdentityProvider), new(p2p.IdentityProvider), new(viewservice.IdentityProvider)),
@@ -224,12 +226,15 @@ func (*Module) Init(ctx context.Context, c *dig.Container) error {
 	// needs reads the binding store provided above. Like a store, it is provided with the
 	// error of building it, so that the store openers below are still registered and
 	// node migrate --check reports every pending store.
+	// The key of the default identity is provided too, for the host factory, without the
+	// error: a failed load is reported once, by the identity service.
 	var idService *id.Service
+	var key identityKey
 	idErr := c.Invoke(func(cfg kmsdriver.Config, sigService id.SigService, endpointService id.EndpointService, kms kmsdriver.Driver) (err error) {
-		idService, err = id.NewService(ctx, cfg, sigService, endpointService, kms)
+		idService, err = id.NewService(ctx, cfg, sigService, endpointService, keyRecorder{Driver: kms, key: &key})
 		return err
 	})
-	if err := provideOpened(c, idService, idErr); err != nil {
+	if err := errors.Join(provideOpened(c, idService, idErr), provideOpened(c, key, nil)); err != nil {
 		return err
 	}
 

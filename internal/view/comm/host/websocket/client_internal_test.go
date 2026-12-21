@@ -141,7 +141,7 @@ func TestClientServerNameOverride(t *testing.T) {
 		dir, _, _ := writeNodeDir(t, body)
 		cs, err := vconfig.NewService(dir)
 		require.NoError(t, err)
-		cfg, err := NewConfig(cs)
+		cfg, err := NewConfig(cs, nil)
 		require.NoError(t, err)
 		sp := &tlsCapturingStreamProvider{}
 		h, err := NewHost("self", nil, sp, cfg, extraCAs{})

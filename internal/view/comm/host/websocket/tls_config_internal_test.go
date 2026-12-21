@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package websocket
 
 import (
+	"crypto"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
@@ -14,6 +15,8 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/asn1"
+	"encoding/pem"
+	"net"
 	"strings"
 	"testing"
 
@@ -34,17 +37,19 @@ func TestTLSConfigBuildersRejectBadMaterial(t *testing.T) {
 	require.NoError(t, err)
 
 	// NewHost relies on (nil, nil) to refuse a host without TLS.
-	cfg, err := newClientTLSConfig(nil, grpcconn.SecureOptions{})
+	cfg, err := newClientTLSConfig(nil, grpcconn.SecureOptions{}, nil)
 	require.NoError(t, err)
 	require.Nil(t, cfg)
-	cfg, err = newServerTLSConfig(nil, grpcconn.SecureOptions{}, nil)
+	cfg, err = newServerTLSConfig(nil, grpcconn.SecureOptions{}, nil, nil)
 	require.NoError(t, err)
 	require.Nil(t, cfg)
 
 	for name, build := range map[string]func(*x509.CertPool, grpcconn.SecureOptions) (*tls.Config, error){
-		"client": newClientTLSConfig,
+		"client": func(pool *x509.CertPool, opts grpcconn.SecureOptions) (*tls.Config, error) {
+			return newClientTLSConfig(pool, opts, nil)
+		},
 		"server": func(pool *x509.CertPool, opts grpcconn.SecureOptions) (*tls.Config, error) {
-			return newServerTLSConfig(pool, opts, nil)
+			return newServerTLSConfig(pool, opts, nil, nil)
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -66,6 +71,35 @@ func TestTLSConfigBuildersRejectBadMaterial(t *testing.T) {
 			}
 		})
 	}
+}
+
+// With an identity key and no key bytes, as for a key in an HSM, both directions sign their
+// handshake with that key: a mutual TLS handshake between them succeeds.
+func TestTLSConfigBuildersSignWithIdentityKey(t *testing.T) {
+	t.Parallel()
+	certPEM, keyPEM, err := GenerateTestCert("node")
+	require.NoError(t, err)
+	block, _ := pem.Decode(keyPEM)
+	require.NotNil(t, block)
+	key, err := x509.ParsePKCS8PrivateKey(block.Bytes)
+	require.NoError(t, err)
+	pool := x509.NewCertPool()
+	require.True(t, pool.AppendCertsFromPEM(certPEM))
+
+	opts := grpcconn.SecureOptions{Certificate: certPEM, RequireClientCert: true}
+	serverCfg, err := newServerTLSConfig(pool, opts, key.(crypto.Signer), nil)
+	require.NoError(t, err)
+	clientCfg, err := newClientTLSConfig(pool, opts, key.(crypto.Signer))
+	require.NoError(t, err)
+	clientCfg.ServerName = "localhost"
+
+	c, s := net.Pipe()
+	defer func() { _ = c.Close() }()
+	defer func() { _ = s.Close() }()
+	serverErr := make(chan error, 1)
+	go func() { serverErr <- tls.Server(s, serverCfg).HandshakeContext(t.Context()) }()
+	require.NoError(t, tls.Client(c, clientCfg).HandshakeContext(t.Context()))
+	require.NoError(t, <-serverErr)
 }
 
 func TestWithExtraCAs(t *testing.T) {
@@ -91,7 +125,7 @@ func TestClientTLSConfigPresentsConfiguredCertificate(t *testing.T) {
 	t.Parallel()
 	certPEM, key, err := GenerateTestCert("node")
 	require.NoError(t, err)
-	cfg, err := newClientTLSConfig(x509.NewCertPool(), grpcconn.SecureOptions{Certificate: certPEM, Key: key})
+	cfg, err := newClientTLSConfig(x509.NewCertPool(), grpcconn.SecureOptions{Certificate: certPEM, Key: key}, nil)
 	require.NoError(t, err)
 	require.Equal(t, uint16(tls.VersionTLS13), cfg.MinVersion)
 	require.Equal(t, uint16(tls.VersionTLS13), cfg.MaxVersion)
@@ -119,7 +153,7 @@ func TestServerTLSConfigClientAuth(t *testing.T) {
 
 	t.Run("not required", func(t *testing.T) {
 		t.Parallel()
-		cfg, err := newServerTLSConfig(x509.NewCertPool(), opts(false), extraCAs{})
+		cfg, err := newServerTLSConfig(x509.NewCertPool(), opts(false), nil, extraCAs{})
 		require.NoError(t, err)
 		require.Equal(t, tls.NoClientCert, cfg.ClientAuth)
 		require.Nil(t, cfg.GetConfigForClient)
@@ -129,7 +163,7 @@ func TestServerTLSConfigClientAuth(t *testing.T) {
 		t.Parallel()
 		base := x509.NewCertPool()
 		provider := extraCAs{}
-		cfg, err := newServerTLSConfig(base, opts(true), &provider)
+		cfg, err := newServerTLSConfig(base, opts(true), nil, &provider)
 		require.NoError(t, err)
 		require.Equal(t, tls.RequireAndVerifyClientCert, cfg.ClientAuth)
 
@@ -158,7 +192,7 @@ func TestServerTLSConfigClientAuth(t *testing.T) {
 		t.Parallel()
 		base := x509.NewCertPool()
 		provider := extraCAs{otherCA}
-		cfg, err := newServerTLSConfig(base, opts(true), &provider)
+		cfg, err := newServerTLSConfig(base, opts(true), nil, &provider)
 		require.NoError(t, err)
 
 		provider = extraCAs{}
@@ -180,7 +214,7 @@ func TestNewConfigParsesWebsocketOptions(t *testing.T) {
 		dir, _, _ := writeNodeDir(t, body)
 		cs, err := vconfig.NewService(dir)
 		require.NoError(t, err)
-		return NewConfig(cs)
+		return NewConfig(cs, nil)
 	}
 
 	t.Run("defaults", func(t *testing.T) {

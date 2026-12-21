@@ -24,7 +24,11 @@ import (
 // websocket P2P takes its TLS key pair from them, so every node uses the new identity once it
 // restarts. After peer restarted, RefreshNodeClients makes the platform's view clients sign with
 // the new identity.
+// It fails for a node whose key is in an HSM (fsc.WithIdentityInHSM).
 func (p *Platform) RenewNodeIdentity(peer *nwonode.Peer) error {
+	if peer.Node != nil && peer.Options != nil && peer.Options.IdentityInHSM() {
+		return errors.Errorf("the identity key of [%s] is in an HSM; renewing it is not supported", peer.Name)
+	}
 	certPath, keyPath := p.LocalMSPIdentityCert(peer), p.LocalMSPPrivateKey(peer)
 	current, err := os.ReadFile(certPath)
 	if err != nil {

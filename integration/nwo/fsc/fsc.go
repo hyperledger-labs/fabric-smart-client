@@ -36,6 +36,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/client"
 	viewclient "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/cmd/commands/view"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/common"
+	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/common/pkcs11"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/common/runner"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/commands"
 	nwonode "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
@@ -104,6 +105,17 @@ func WithOrganization(name string) nwonode.Option {
 func WithPublicKeyAlgorithm(alg string) nwonode.Option {
 	return func(o *nwonode.Options) error {
 		o.Put(nwonode.PublicKeyAlgorithmKey, alg)
+		return nil
+	}
+}
+
+// WithIdentityInHSM generates the key of the node's identity in the PKCS#11 token that
+// pkcs11.FindPKCS11Lib finds, such as SoftHSM, and runs the node with fsc.identity.type
+// pkcs11. The harness then calls the node's views as the node's admin. It needs the pkcs11
+// build tag and an ECDSA identity, and the websocket host.
+func WithIdentityInHSM() nwonode.Option {
+	return func(o *nwonode.Options) error {
+		o.Put(nwonode.IdentityInHSMKey, true)
 		return nil
 	}
 }
@@ -186,6 +198,7 @@ func (p *Platform) GenerateArtifacts() {
 
 		p.GenerateCoreConfig(peer)
 
+		cert, key := p.ClientIdentity(peer.Peer)
 		c := viewclient.Config{
 			Version: 0,
 			Address: p.PeerAddress(peer, ListenPort),
@@ -193,10 +206,7 @@ func (p *Platform) GenerateArtifacts() {
 				PeerCACertPath: path.Join(p.NodeLocalTLSDir(peer.Peer), "ca.crt"),
 				Timeout:        10 * time.Minute,
 			},
-			SignerConfig: viewclient.SignerConfig{
-				IdentityPath: p.LocalMSPIdentityCert(peer.Peer),
-				KeyPath:      p.LocalMSPPrivateKey(peer.Peer),
-			},
+			SignerConfig: viewclient.SignerConfig{IdentityPath: cert, KeyPath: key},
 		}
 		gomega.Expect(c.ToFile(p.NodeClientConfigPath(peer))).ToNot(gomega.HaveOccurred())
 	}
@@ -419,8 +429,9 @@ func (p *Platform) setClients(node *nwonode.Replica) {
 		p.Context.SetViewClient(alias, grpcClient)
 	}
 
-	// Web client: the view service over HTTP, signed as the node itself, and its metrics.
-	webClient, err := client.NewWebClient(p.NodeDir(node), p.clientTracer)
+	// Web client: the view service over HTTP, signed as ClientIdentity, and its metrics.
+	webCert, webKey := p.ClientIdentity(node.Peer)
+	webClient, err := client.NewWebClient(p.NodeDir(node), webCert, webKey, p.clientTracer)
 	gomega.Expect(err).NotTo(gomega.HaveOccurred())
 	p.Context.SetWebClient(node.Name, webClient)
 	p.Context.SetWebClient(node.ID(), webClient)
@@ -435,13 +446,14 @@ func (p *Platform) setClients(node *nwonode.Replica) {
 	}
 
 	// CLI
+	userCert, userKey := p.ClientIdentity(node.Peer)
 	cli := &fscCLIViewClient{
 		timeout: p.EventuallyTimeout,
 		p:       p,
 		CMD: commands.View{
 			TLSCA:         path.Join(p.NodeLocalTLSDir(node.Peer), "ca.crt"),
-			UserCert:      p.LocalMSPIdentityCert(node.Peer),
-			UserKey:       p.LocalMSPPrivateKey(node.Peer),
+			UserCert:      userCert,
+			UserKey:       userKey,
 			NetworkPrefix: p.NetworkID,
 			Server:        p.Context.ConnectionConfig(node.UniqueName).Address,
 		},
@@ -1081,7 +1093,29 @@ func (p *Platform) Peer(orgName, peerName string) *nwonode.Peer {
 }
 
 func (p *Platform) GetSigningIdentity(peer *nwonode.Peer) (view.SerializableSigner, error) {
-	return viewserviceclient.NewX509SigningIdentity(p.LocalMSPIdentityCert(peer), p.LocalMSPPrivateKey(peer))
+	return viewserviceclient.NewX509SigningIdentity(p.ClientIdentity(peer))
+}
+
+// ClientIdentity returns the certificate and key files the harness signs the view calls to
+// peer with: the node's identity, or its admin's when the node's key is in an HSM.
+func (p *Platform) ClientIdentity(peer *nwonode.Peer) (cert, key string) {
+	if peer.Options.IdentityInHSM() {
+		return p.AdminLocalMSPIdentityCert(peer), p.AdminLocalMSPPrivateKey(peer)
+	}
+	return p.LocalMSPIdentityCert(peer), p.LocalMSPPrivateKey(peer)
+}
+
+// IdentityPKCS11 returns the PKCS#11 token that holds the identity keys of the nodes
+// fsc.WithIdentityInHSM configures.
+func (*Platform) IdentityPKCS11() PKCS11Token {
+	lib, pin, label, err := pkcs11.FindPKCS11Lib()
+	gomega.Expect(err).ToNot(gomega.HaveOccurred())
+	return PKCS11Token{Library: lib, Label: label, Pin: pin}
+}
+
+// PKCS11Token is a PKCS#11 library and a token in it.
+type PKCS11Token struct {
+	Library, Label, Pin string
 }
 
 func (p *Platform) GetAdminSigningIdentity(peer *nwonode.Peer) (view.SerializableSigner, error) {

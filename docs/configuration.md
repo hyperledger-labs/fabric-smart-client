@@ -58,8 +58,9 @@ fsc:
 
   # This is the identity of the node
   identity:
-    # Selects the key-management driver. file is the default and the only built-in driver;
-    # an unknown value is rejected with an error.
+    # Selects the key-management driver: file (the default) reads the key from key.file,
+    # pkcs11 keeps it in an HSM (see HSM support below). An unknown value is rejected with
+    # an error.
     type: file
     # cert.file and key.file hold a PEM certificate and a PEM PKCS#8 private
     # key, either both ECDSA or both ML-DSA (FIPS 204); the key decides which
@@ -70,6 +71,12 @@ fsc:
       file: /path/to/cert.pem
     key:
       file: /path/to/key.pem
+    # With type pkcs11, the token that holds the private key of cert.file; key.file must
+    # not be set.
+    # pkcs11:
+    #   library: /usr/lib/softhsm/libsofthsm2.so
+    #   label: ForFSC
+    #   pin: "98765432"
 
   # ------------------- Shared server-side TLS defaults -------------------
   # Every listener this node owns (fsc.grpc, fsc.web, and fsc.metrics when it has its own
@@ -272,7 +279,8 @@ fsc:
           # omitted or set to true; false fails at startup. cert/key and
           # clientCert/clientKey may be omitted or name the fsc.identity keypair; another
           # certificate fails at startup, because the peer ID a node announces is derived
-          # from its identity certificate.
+          # from its identity certificate. With fsc.identity.type pkcs11, key and
+          # clientKey must be omitted.
           # Root certificates used by this node (as a websocket client) to verify remote server certificates.
           rootCAs:
             files:
@@ -1206,6 +1214,23 @@ MSP identity signing with ML-DSA fails at startup under a PKCS11 BCCSP; use the
 SW BCCSP for it instead. See
 [Signature schemes and post-quantum cryptography](cryptography.md) for where
 ML-DSA is supported.
+
+The FSC node identity can keep its private key in an HSM as well. Set
+`fsc.identity.type` to `pkcs11`, leave `fsc.identity.key.file` unset, and name
+the token in `fsc.identity.pkcs11.library`, `fsc.identity.pkcs11.label` and
+`fsc.identity.pkcs11.pin`. The node finds the key by the subject key identifier
+of the public key in `fsc.identity.cert.file`, which is the `CKA_ID` that
+Fabric's PKCS#11 BCCSP gives the keys it generates; a key stored under another
+`CKA_ID` is not found. It signs a probe message at startup and fails if the
+token has no matching key. To keep the PIN out of `core.yaml`, set it in the
+environment as `CORE_FSC_IDENTITY_PKCS11_PIN`. The key must be ECDSA. The
+node also needs the `pkcs11` build tag; without it, startup fails with an
+error naming the tag.
+
+The websocket P2P host signs its mutual TLS handshakes with the HSM key. The
+libp2p host reads `fsc.identity.key.file` and refuses to start with an HSM
+key. The gRPC, web and metrics listeners have their own TLS keypairs, read from
+files.
 
 ## Persistence: sqlite/postgres
 

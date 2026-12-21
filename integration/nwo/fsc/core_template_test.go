@@ -33,6 +33,34 @@ func (templateData) NodeLocalTLSDir(*node.Peer) string         { return "tls" }
 func (templateData) NodeDir(*node.Replica) string              { return "node" }
 func (templateData) NodePort(*node.Replica, api.PortName) int  { return 1234 }
 func (templateData) ClientAuthRequired() bool                  { return false }
+func (templateData) IdentityPKCS11() PKCS11Token {
+	return PKCS11Token{Library: "softhsm.so", Label: "token", Pin: "1234"}
+}
+
+// With WithIdentityInHSM the node's identity has no key file and names its PKCS#11 token.
+func TestCoreTemplate_IdentityInHSM(t *testing.T) {
+	t.Parallel()
+
+	identity := func(opts ...node.Option) map[string]any {
+		var cfg struct {
+			FSC struct {
+				Identity map[string]any `yaml:"identity"`
+			} `yaml:"fsc"`
+		}
+		require.NoError(t, yaml.Unmarshal([]byte(renderCoreTemplate(t, node.CoreTemplate, NewTopology(), opts...)), &cfg))
+		return cfg.FSC.Identity
+	}
+
+	plain := identity()
+	require.NotContains(t, plain, "type")
+	require.Equal(t, map[string]any{"file": "key.pem"}, plain["key"])
+
+	hsm := identity(WithIdentityInHSM())
+	require.Equal(t, "pkcs11", hsm["type"])
+	require.Equal(t, map[string]any{"library": "softhsm.so", "label": "token", "pin": "1234"}, hsm["pkcs11"])
+	require.Equal(t, map[string]any{"file": "cert.pem"}, hsm["cert"])
+	require.NotContains(t, hsm, "key")
+}
 
 func renderCoreTemplate(t *testing.T, tmpl string, topology *Topology, opts ...node.Option) string {
 	t.Helper()

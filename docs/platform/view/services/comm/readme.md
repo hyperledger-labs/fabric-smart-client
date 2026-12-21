@@ -76,7 +76,8 @@ Security is integrated at every level of the Comm stack:
 
 - **Node Identity**: All transport implementations use the node's main identity
   (configured via `fsc.identity.key.file` and `fsc.identity.cert.file`) for
-  securing the transport layer.
+  securing the transport layer. The websocket host can also sign with an
+  identity key kept in an HSM.
 - **Transport Security**: All communication is encrypted and authenticated at
   the transport layer (e.g., mTLS for WebSocket, Noise/TLS for libp2p).
 - **Identity Binding**: The identity asserted in the application layer is

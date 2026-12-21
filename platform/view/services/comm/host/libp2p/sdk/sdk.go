@@ -11,6 +11,7 @@ package sdk
 import (
 	"go.uber.org/dig"
 
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	commdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
@@ -29,6 +30,11 @@ func hostProvider() viewsdk.HostProviderEntry {
 	return viewsdk.HostProviderEntry{Provider: viewsdk.HostProvider{
 		Type: libp2p.P2PCommunicationType,
 		New: func(deps viewsdk.HostDeps) (commdriver.HostFactory, error) {
+			if deps.IdentityKey != nil {
+				// ponytail: the libp2p host reads fsc.identity.key.file; wrapping
+				// IdentityKey as a libp2p crypto.PrivKey would lift this.
+				return nil, errors.New("the libp2p host needs the fsc.identity key in fsc.identity.key.file: use the websocket host with a key the KMS driver keeps elsewhere, such as in an HSM")
+			}
 			deps.Endpoint.SetPublicKeyIDSynthesizer(libp2p.PKIDSynthesizer{})
 			return libp2p.NewHostFactory(deps.Config, deps.Metrics), nil
 		},

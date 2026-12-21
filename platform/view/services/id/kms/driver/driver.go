@@ -15,6 +15,7 @@ package driver
 
 import (
 	"context"
+	"crypto"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
@@ -39,6 +40,11 @@ type Identity struct {
 	ID       view.Identity
 	Signer   view.Signer
 	Verifier view.Verifier
+	// Key is the private key of the certificate in ID, for the transports that present that
+	// certificate, such as the websocket host. Nil means the transports read the key from
+	// fsc.identity.key.file; a driver whose key cannot be read from a file, such as a key in
+	// an HSM, sets it.
+	Key crypto.Signer
 }
 
 // Driver loads the node's default identity and its signer and verifier.

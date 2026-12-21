@@ -7,7 +7,9 @@ SPDX-License-Identifier: Apache-2.0
 package cli
 
 import (
+	"cmp"
 	"context"
+	"crypto"
 	"fmt"
 	"io"
 	"strings"
@@ -18,12 +20,15 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/comm"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/comm/host/websocket"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/comm/host/websocket/ws"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/id/kms/file"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/id/kms/pkcs11"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/preamble"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/preamble/preamblepb"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
+	kmsdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id/kms/driver"
 )
 
 // peerTimeout bounds the dial and preamble read of one peer.
@@ -64,7 +69,7 @@ ranges do not overlap, 1 a peer could not be reached or the command failed, 2 in
 			if err != nil {
 				return &ExitError{Code: ExitFailed, Err: err}
 			}
-			peers, dial, err := configuredPeers(cfg)
+			peers, dial, err := configuredPeers(cmd.Context(), cfg, kmsDrivers(cfg)...)
 			if err != nil {
 				return &ExitError{Code: ExitFailed, Err: err}
 			}
@@ -88,15 +93,26 @@ type resolver struct {
 	Addresses map[string]string `yaml:"addresses"`
 }
 
+// kmsDrivers returns the KMS drivers that node peers knows: those the view SDK installs in
+// platform/view/sdk/sdk.go, which this list must match.
+func kmsDrivers(cfg driver.ConfigService) []kmsdriver.NamedDriver {
+	return []kmsdriver.NamedDriver{file.NewDriver(), pkcs11.NewDriver(cfg)}
+}
+
 // configuredPeers returns the peers in fsc.endpoint.resolvers that the node dials: the first
 // entry of each name that has a P2P address, other than the node itself. It refuses the entries
-// the node's resolver loader refuses. The dialer authenticates as the node. Like the node's websocket
-// host, the dialer trusts the configured root CAs and every resolver's identity certificate.
-func configuredPeers(cfg driver.ConfigService) ([]peer, readPreamble, error) {
+// the node's resolver loader refuses. The dialer authenticates as the node, with the identity
+// that the driver in drivers named by fsc.identity.type loads. Like the node's websocket host,
+// the dialer trusts the configured root CAs and every resolver's identity certificate.
+func configuredPeers(ctx context.Context, cfg driver.ConfigService, drivers ...kmsdriver.NamedDriver) ([]peer, readPreamble, error) {
 	if t := cfg.GetString("fsc.p2p.type"); !strings.EqualFold(t, websocket.P2PCommunicationType) {
 		return nil, nil, errors.Errorf("fsc.p2p.type [%s] is not supported, only [%s]", t, websocket.P2PCommunicationType)
 	}
-	wsConfig, err := websocket.NewConfig(cfg)
+	key, err := identityKey(ctx, cfg, drivers)
+	if err != nil {
+		return nil, nil, err
+	}
+	wsConfig, err := websocket.NewConfig(cfg, key)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -161,6 +177,22 @@ func configuredPeers(cfg driver.ConfigService) ([]peer, readPreamble, error) {
 		return ws.ReadPreamble(ctx, peerID, address, tlsConfig)
 	}
 	return peers, dial, nil
+}
+
+// identityKey loads the node's identity with the driver in drivers named by fsc.identity.type,
+// file if unset, and returns its Key: nil when the key is in fsc.identity.key.file.
+func identityKey(ctx context.Context, cfg driver.ConfigService, drivers []kmsdriver.NamedDriver) (crypto.Signer, error) {
+	name := cmp.Or(cfg.GetString("fsc.identity.type"), "file")
+	for _, d := range drivers {
+		if string(d.Name) == name {
+			ident, err := d.Driver.Load(ctx, cfg)
+			if err != nil {
+				return nil, errors.WithMessage(err, "failed loading the node's identity")
+			}
+			return ident.Key, nil
+		}
+	}
+	return nil, errors.Errorf("unknown fsc.identity.type [%s]", name)
 }
 
 // pkID returns the P2P peer ID of the identity certificate raw, as the websocket host derives it.

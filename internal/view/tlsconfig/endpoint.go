@@ -27,7 +27,7 @@ func ResolveEndpointClient(src ConfigSource, parentKey string, child map[string]
 	if err != nil {
 		return grpcconn.SecureOptions{}, err
 	}
-	return buildClient(src, parentKey, mergeClient(parent, own))
+	return buildClient(src, parentKey, mergeClient(parent, own), false)
 }
 
 // ConfigArraySource is a [ConfigSource] whose configuration also holds arrays of maps. Only the two

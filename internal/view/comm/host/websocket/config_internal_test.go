@@ -76,7 +76,7 @@ func TestTransportKeypairIsTheIdentityKeypair(t *testing.T) {
 
 	cs, err := vconfig.NewService(dir)
 	require.NoError(t, err)
-	cfg, err := NewConfig(cs)
+	cfg, err := NewConfig(cs, nil)
 	require.NoError(t, err)
 
 	require.Equal(t, filepath.Join(dir, "identity.crt"), cfg.CertPath(),
@@ -96,7 +96,7 @@ func TestNewConfigRejectsANonIdentityTransportKeypair(t *testing.T) {
 	cs, err := vconfig.NewService(dir)
 	require.NoError(t, err)
 
-	_, err = NewConfig(cs)
+	_, err = NewConfig(cs, nil)
 	require.ErrorContains(t, err, "cert must be the fsc.identity certificate")
 }
 
@@ -128,7 +128,7 @@ fsc:
 	cs, err := vconfig.NewService(dir)
 	require.NoError(t, err)
 
-	cfg, err := NewConfig(cs)
+	cfg, err := NewConfig(cs, nil)
 	require.NoError(t, err)
 	require.Equal(t, identityCert, cfg.serverTLS.Certificate)
 	require.NotEqual(t, listenerCert, cfg.serverTLS.Certificate,
@@ -142,7 +142,7 @@ func TestNewConfigDefaultsToMutualTLS(t *testing.T) {
 
 	cs, err := vconfig.NewService(dir)
 	require.NoError(t, err)
-	cfg, err := NewConfig(cs)
+	cfg, err := NewConfig(cs, nil)
 	require.NoError(t, err)
 	require.True(t, cfg.serverTLS.RequireClientCert)
 }
@@ -155,7 +155,7 @@ func TestClientAndServerTLSConfigRejectInvalidRootCA(t *testing.T) {
 
 	cs, err := vconfig.NewService(dir)
 	require.NoError(t, err)
-	cfg, err := NewConfig(cs)
+	cfg, err := NewConfig(cs, nil)
 	require.NoError(t, err)
 
 	_, err = cfg.ClientTLSConfig()
@@ -198,7 +198,7 @@ fsc:
 			cs, err := vconfig.NewService(dir)
 			require.NoError(t, err)
 
-			_, err = NewConfig(cs)
+			_, err = NewConfig(cs, nil)
 			require.ErrorContains(t, err, tc.wantErr)
 		})
 	}
@@ -224,7 +224,7 @@ func TestKeepalive(t *testing.T) {
 			dir, _, _ := writeNodeDir(t, p2pCore+tt.yaml)
 			cs, err := vconfig.NewService(dir)
 			require.NoError(t, err)
-			cfg, err := NewConfig(cs)
+			cfg, err := NewConfig(cs, nil)
 			require.NoError(t, err)
 			require.Equal(t, tt.interval, cfg.KeepaliveInterval())
 			require.Equal(t, tt.timeout, cfg.KeepaliveTimeout())
@@ -239,7 +239,7 @@ func TestKeepalive(t *testing.T) {
 			dir, _, _ := writeNodeDir(t, p2pCore+"        keepalive:\n          interval: "+v+"\n")
 			cs, err := vconfig.NewService(dir)
 			require.NoError(t, err)
-			_, err = NewConfig(cs)
+			_, err = NewConfig(cs, nil)
 			require.ErrorContains(t, err, "fsc.p2p.opts.websocket.keepalive.interval")
 			require.ErrorContains(t, err, "must be 0 or at least 1s")
 		})
@@ -252,7 +252,7 @@ func TestKeepalive(t *testing.T) {
 			dir, _, _ := writeNodeDir(t, p2pCore+"        keepalive:\n          timeout: "+v+"\n")
 			cs, err := vconfig.NewService(dir)
 			require.NoError(t, err)
-			_, err = NewConfig(cs)
+			_, err = NewConfig(cs, nil)
 			require.ErrorContains(t, err, "fsc.p2p.opts.websocket.keepalive.timeout")
 			require.ErrorContains(t, err, "must be 0 or at least 1s")
 		})

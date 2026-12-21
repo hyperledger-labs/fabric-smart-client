@@ -21,7 +21,7 @@ var logger = logging.MustGetLogger()
 // the decoder reads `reloadInterval: 30` as 30ns, which would re-read the files continuously.
 const minReloadInterval = time.Second
 
-func validateServer(key string, so grpcconn.SecureOptions, dynamicClientRootCAs bool) error {
+func validateServer(key string, so grpcconn.SecureOptions, dynamicClientRootCAs, keyless bool) error {
 	if so.ReloadInterval != 0 && so.ReloadInterval < minReloadInterval {
 		return errors.Errorf("[%s] reloadInterval [%s] must be 0 (off) or at least %s, "+
 			"written with a unit such as 30s", key, so.ReloadInterval, minReloadInterval)
@@ -35,7 +35,7 @@ func validateServer(key string, so grpcconn.SecureOptions, dynamicClientRootCAs 
 		}
 		return nil
 	}
-	if len(so.Certificate) == 0 || len(so.Key) == 0 {
+	if len(so.Certificate) == 0 || (len(so.Key) == 0 && !keyless) {
 		return errors.Errorf("[%s] tls.enabled is true but cert.file or key.file is missing", key)
 	}
 	if so.RequireClientCert && len(so.ClientRootCAs) == 0 && !dynamicClientRootCAs {
@@ -46,19 +46,19 @@ func validateServer(key string, so grpcconn.SecureOptions, dynamicClientRootCAs 
 	return nil
 }
 
-func validateClient(key string, so grpcconn.SecureOptions, cert, keyFile *TLSFile) error {
+func validateClient(key string, so grpcconn.SecureOptions, cert, keyFile *TLSFile, keyless bool) error {
 	// Exactly one half of the keypair is always a mistake, whether or not clientAuthEnabled
 	// ends up true. Checked even when TLS is off, because it is a typo either way.
 	certSet := cert != nil && cert.File != ""
 	keySet := keyFile != nil && keyFile.File != ""
-	if certSet != keySet {
+	if certSet != keySet && !keyless {
 		return errors.Errorf("[%s] exactly one of clientCert.file and clientKey.file is "+
 			"set; set both or neither", key)
 	}
 	if !so.UseTLS {
 		return nil
 	}
-	if so.RequireClientCert && (len(so.Certificate) == 0 || len(so.Key) == 0) {
+	if so.RequireClientCert && (len(so.Certificate) == 0 || (len(so.Key) == 0 && !keyless)) {
 		return errors.Errorf("[%s] clientAuthEnabled is true but clientCert.file or "+
 			"clientKey.file is missing", key)
 	}

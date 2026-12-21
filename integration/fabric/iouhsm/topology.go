@@ -41,9 +41,10 @@ func Topology() []api.Topology {
 		RegisterResponder(&views.ApproverView{}, &views.UpdateIOUView{}).
 		RegisterViewFactory("finality", &cviews.FinalityViewFactory{})
 
-	// Add the borrower's FSC node
+	// Add the borrower's FSC node. Its FSC node identity key is in the HSM too, so the
+	// websocket host signs its TLS handshakes there.
 	fscTopology.AddNodeByName("borrower").
-		AddOptions(fabric.WithOrganization("Org2"), fabric.WithDefaultIdentityByHSM(), fabric.WithX509IdentityByHSM("borrower-hsm-2")).
+		AddOptions(fabric.WithOrganization("Org2"), fabric.WithDefaultIdentityByHSM(), fabric.WithX509IdentityByHSM("borrower-hsm-2"), fsc.WithIdentityInHSM()).
 		RegisterViewFactory("create", &views.CreateIOUViewFactory{}).
 		RegisterViewFactory("update", &views.UpdateIOUViewFactory{}).
 		RegisterViewFactory("query", &views.QueryViewFactory{}).

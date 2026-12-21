@@ -332,12 +332,43 @@ func TestResolveWebsocketP2PNamesAMissingIdentity(t *testing.T) {
 	t.Parallel()
 	src := fakeSource{dir: t.TempDir()}
 
-	_, _, err := ResolveWebsocketP2P(src, "fsc.p2p.opts.websocket.tls", nil, nil)
+	_, _, err := ResolveWebsocketP2P(src, "fsc.p2p.opts.websocket.tls", &TLSFile{}, &TLSFile{})
 	require.ErrorContains(t, err, "set fsc.identity.cert.file and fsc.identity.key.file")
+
+	// Without a key file the certificate is all the node has to configure.
+	_, _, err = ResolveWebsocketP2P(src, "fsc.p2p.opts.websocket.tls", nil, nil)
+	require.ErrorContains(t, err, "set fsc.identity.cert.file")
+	require.NotContains(t, err.Error(), "key.file")
 
 	_, _, err = ResolveWebsocketP2P(src, "fsc.p2p.opts.websocket.tls",
 		&TLSFile{File: "missing.crt"}, &TLSFile{File: "missing.key"})
 	require.ErrorContains(t, err, "fsc.identity.cert.file: cannot read")
+}
+
+// With a nil identity key, as for a key in an HSM, websocket P2P resolves the identity
+// certificate alone and leaves the key to the caller; a key in the block is an error.
+func TestResolveWebsocketP2PWithoutKeyFile(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	cert, key, _ := writeKeyPair(t, dir)
+	src := fakeSource{dir: dir}
+
+	server, client, err := ResolveWebsocketP2P(src, "fsc.p2p.opts.websocket.tls", &TLSFile{File: cert}, nil)
+	require.NoError(t, err)
+	require.NotEmpty(t, server.Certificate)
+	require.Empty(t, server.Key)
+	require.True(t, server.RequireClientCert)
+	require.NotEmpty(t, client.Certificate)
+	require.Empty(t, client.Key)
+	require.True(t, client.RequireClientCert)
+
+	for _, field := range []string{"key", "clientKey"} {
+		src := fakeSource{dir: dir, subtrees: map[string]map[string]any{
+			"fsc.p2p.opts.websocket.tls": {field: map[string]any{"file": key}},
+		}}
+		_, _, err := ResolveWebsocketP2P(src, "fsc.p2p.opts.websocket.tls", &TLSFile{File: cert}, nil)
+		require.ErrorContains(t, err, "key and clientKey cannot be set", field)
+	}
 }
 
 // A misspelling under a tls: subtree is an error naming the key, not a silent discard that

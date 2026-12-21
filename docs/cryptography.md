@@ -47,7 +47,8 @@ The node identity, `fsc.identity.cert.file` and `fsc.identity.key.file` loaded
 by the `file` key-management driver, is an ECDSA or an ML-DSA keypair. The
 certificate file must hold a certificate that matches the key file; otherwise
 the node fails at startup. The view deserializer and the signing identity of the
-view client accept both schemes. See
+view client accept both schemes. The `pkcs11` driver, which keeps the key in an
+HSM, supports ECDSA only. See
 [Node configuration](configuration.md) for the keys.
 
 The comm host decides whether an ML-DSA node identity can open sessions:

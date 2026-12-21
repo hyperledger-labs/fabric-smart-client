@@ -67,7 +67,8 @@ preamble.
 1. **TCP/TLS Connect**: The client establishes a TLS connection to the server's
    WebSocket endpoint (e.g., `https://node-a:11511/p2p`).
 2. **mTLS Identity**: Both parties use the node's main identity (configured via
-   `fsc.identity.key.file` and `fsc.identity.cert.file`) for mutual
+   `fsc.identity.key.file` and `fsc.identity.cert.file`, or with the key in an
+   HSM, see [HSM support](../../../../configuration.md#hsm-support)) for mutual
    authentication.
 3. **mTLS Verification and Server Identity Binding**: Both parties exchange and
    verify certificates. The client verifies the chain of the server's

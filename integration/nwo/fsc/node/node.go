@@ -217,6 +217,16 @@ func (o *Options) PublicKeyAlgorithm() string {
 	return alg
 }
 
+// IdentityInHSMKey is the Options key fsc.WithIdentityInHSM stores under.
+const IdentityInHSMKey = "IdentityInHSM"
+
+// IdentityInHSM reports whether fsc.WithIdentityInHSM put the key of the node's identity in
+// an HSM.
+func (o *Options) IdentityInHSM() bool {
+	v, _ := o.Mapping[IdentityInHSMKey].(bool)
+	return v
+}
+
 func (o *Options) Aliases() []string {
 	return StringList[string](o.Mapping["Aliases"])
 }

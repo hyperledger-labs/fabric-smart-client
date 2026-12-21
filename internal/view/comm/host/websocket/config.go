@@ -7,10 +7,12 @@ SPDX-License-Identifier: Apache-2.0
 package websocket
 
 import (
+	"crypto"
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/asn1"
+	"encoding/pem"
 	"strings"
 	"sync"
 	"time"
@@ -87,7 +89,9 @@ type ExtraCAPoolProvider interface {
 
 // NewConfig returns the websocket P2P configuration, resolving
 // fsc.p2p.opts.websocket.tls through [tlsconfig] so an unknown key under it is an error
-// rather than a silent discard.
+// rather than a silent discard. identityKey is the fsc.identity private key when it is not in
+// fsc.identity.key.file, such as a key in an HSM, and nil when it is; the host then signs its
+// TLS handshakes with identityKey.
 //
 // The transport keypair is fsc.identity and CANNOT be a separate credential:
 // the peer ID a host announces is derived from the public key of its verified TLS
@@ -99,12 +103,15 @@ type ExtraCAPoolProvider interface {
 //
 // The block therefore inherits nothing from fsc.tls: that block holds the listener
 // certificate, which is a different credential and would break the binding.
-func NewConfig(cs configService) (*config, error) {
+func NewConfig(cs configService, identityKey crypto.Signer) (*config, error) {
 	identityCertPath := cs.GetPath("fsc.identity.cert.file")
 
+	keyFile := &tlsconfig.TLSFile{File: cs.GetPath("fsc.identity.key.file")}
+	if identityKey != nil {
+		keyFile = nil
+	}
 	serverTLS, clientTLS, err := tlsconfig.ResolveWebsocketP2P(cs, websocketTLSKey,
-		&tlsconfig.TLSFile{File: identityCertPath},
-		&tlsconfig.TLSFile{File: cs.GetPath("fsc.identity.key.file")})
+		&tlsconfig.TLSFile{File: identityCertPath}, keyFile)
 	if err != nil {
 		return nil, errors.WithMessagef(err, "failed resolving %s", websocketTLSKey)
 	}
@@ -171,6 +178,7 @@ func NewConfig(cs configService) (*config, error) {
 		identityCertPath:   identityCertPath,
 		serverTLS:          serverTLS,
 		clientTLS:          clientTLS,
+		identityKey:        identityKey,
 		maxSubConns:        maxSubConns,
 		maxRecvMsgSize:     maxRecvMsgSize,
 		maxSendMsgSize:     maxSendMsgSize,
@@ -187,8 +195,11 @@ type config struct {
 	identityCertPath string
 	// serverTLS and clientTLS carry the resolved TRANSPORT material for the inbound and
 	// outbound directions.
-	serverTLS          grpcconn.SecureOptions
-	clientTLS          grpcconn.SecureOptions
+	serverTLS grpcconn.SecureOptions
+	clientTLS grpcconn.SecureOptions
+	// identityKey signs the TLS handshakes in place of the Key of serverTLS and clientTLS
+	// when it is set.
+	identityKey        crypto.Signer
 	maxSubConns        int
 	maxRecvMsgSize     int
 	maxSendMsgSize     int
@@ -260,7 +271,7 @@ func (c *config) ClientTLSConfig() (*tls.Config, error) {
 	serverRootCAPool := c.serverRootCAPool
 	c.mu.Unlock()
 
-	return newClientTLSConfig(serverRootCAPool, c.clientTLS)
+	return newClientTLSConfig(serverRootCAPool, c.clientTLS, c.identityKey)
 }
 
 // ServerTLSConfig returns the TLS configuration for inbound connections. When mutual TLS is
@@ -281,19 +292,19 @@ func (c *config) ServerTLSConfig(caPoolProvider ExtraCAPoolProvider) (*tls.Confi
 	clientRootCAPool := c.clientRootCAPool
 	c.mu.Unlock()
 
-	return newServerTLSConfig(clientRootCAPool, c.serverTLS, caPoolProvider)
+	return newServerTLSConfig(clientRootCAPool, c.serverTLS, c.identityKey, caPoolProvider)
 }
 
-func newClientTLSConfig(serverRootCAPool *x509.CertPool, opts grpcconn.SecureOptions) (*tls.Config, error) {
-	if serverRootCAPool == nil && len(opts.Certificate) == 0 && len(opts.Key) == 0 {
+func newClientTLSConfig(serverRootCAPool *x509.CertPool, opts grpcconn.SecureOptions, key crypto.Signer) (*tls.Config, error) {
+	if serverRootCAPool == nil && len(opts.Certificate) == 0 && len(opts.Key) == 0 && key == nil {
 		return nil, nil
 	}
 
-	if len(opts.Certificate) == 0 || len(opts.Key) == 0 {
+	if len(opts.Certificate) == 0 || (len(opts.Key) == 0 && key == nil) {
 		return nil, errors.New("both client key and cert must be set for p2p TLS")
 	}
 
-	cert, err := tls.X509KeyPair(opts.Certificate, opts.Key)
+	cert, err := keyPair(opts, key)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to load client x509 certificates for p2p TLS")
 	}
@@ -327,17 +338,17 @@ func newClientTLSConfig(serverRootCAPool *x509.CertPool, opts grpcconn.SecureOpt
 	return tlsConfig, nil
 }
 
-func newServerTLSConfig(clientRootCAPool *x509.CertPool, opts grpcconn.SecureOptions, caPoolProvider ExtraCAPoolProvider) (*tls.Config, error) {
+func newServerTLSConfig(clientRootCAPool *x509.CertPool, opts grpcconn.SecureOptions, key crypto.Signer, caPoolProvider ExtraCAPoolProvider) (*tls.Config, error) {
 	clientAuthRequired := opts.RequireClientCert
-	if clientRootCAPool == nil && len(opts.Certificate) == 0 && len(opts.Key) == 0 && caPoolProvider == nil {
+	if clientRootCAPool == nil && len(opts.Certificate) == 0 && len(opts.Key) == 0 && key == nil && caPoolProvider == nil {
 		return nil, nil
 	}
 
-	if len(opts.Certificate) == 0 || len(opts.Key) == 0 {
+	if len(opts.Certificate) == 0 || (len(opts.Key) == 0 && key == nil) {
 		return nil, errors.New("both server key and cert must be set for p2p TLS")
 	}
 
-	cert, err := tls.X509KeyPair(opts.Certificate, opts.Key)
+	cert, err := keyPair(opts, key)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to load server x509 certificates for p2p TLS")
 	}
@@ -369,6 +380,28 @@ func newServerTLSConfig(clientRootCAPool *x509.CertPool, opts grpcconn.SecureOpt
 	}
 
 	return tlsConfig, nil
+}
+
+// keyPair returns the TLS certificate of opts: the PEM chain in opts.Certificate with the key
+// in opts.Key, or with key when it is set.
+func keyPair(opts grpcconn.SecureOptions, key crypto.Signer) (tls.Certificate, error) {
+	if key == nil {
+		return tls.X509KeyPair(opts.Certificate, opts.Key)
+	}
+	cert := tls.Certificate{PrivateKey: key}
+	for rest := opts.Certificate; ; {
+		var block *pem.Block
+		if block, rest = pem.Decode(rest); block == nil {
+			break
+		}
+		if block.Type == "CERTIFICATE" {
+			cert.Certificate = append(cert.Certificate, block.Bytes)
+		}
+	}
+	if len(cert.Certificate) == 0 {
+		return tls.Certificate{}, errors.New("no PEM certificate found")
+	}
+	return cert, nil
 }
 
 // withExtraCAs returns pool extended with extraCAs. The configured pool is never modified: it

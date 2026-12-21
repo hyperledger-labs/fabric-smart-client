@@ -7,6 +7,8 @@ SPDX-License-Identifier: Apache-2.0
 package sdk
 
 import (
+	"context"
+	"crypto"
 	"strings"
 
 	"go.uber.org/dig"
@@ -19,6 +21,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	commdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
+	kmsdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id/kms/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )
@@ -32,7 +35,8 @@ type HostProvider struct {
 }
 
 // HostDeps are the node services a HostProvider builds its host factory from. The view
-// module sets every field; a HostProvider may rely on none being nil. Before New runs, the
+// module sets every field but IdentityKey, which is nil unless the KMS driver keeps the key
+// out of a file; a HostProvider may rely on no other field being nil. Before New runs, the
 // view module has added to Endpoint the public key extractor of PEM-encoded x509
 // certificates, so a host for x509 identities needs to add no extractor of its own.
 type HostDeps struct {
@@ -40,6 +44,11 @@ type HostDeps struct {
 	Endpoint *endpoint.Service
 	Metrics  metrics.Provider
 	Tracing  tracing.Provider
+	// IdentityKey is the private key of the node's default identity when the KMS driver
+	// keeps it out of fsc.identity.key.file, such as in an HSM; nil when the key is in that
+	// file. A host that presents the identity certificate signs with IdentityKey when it is
+	// set, or fails if it cannot.
+	IdentityKey crypto.Signer
 }
 
 // HostProviderEntry provides a HostProvider into the group HostProvidersGroup. A module
@@ -56,18 +65,18 @@ func websocketHost() HostProviderEntry {
 	return HostProviderEntry{Provider: HostProvider{
 		Type: websocket.P2PCommunicationType,
 		New: func(deps HostDeps) (commdriver.HostFactory, error) {
-			return newWebSocketHostFactory(deps.Config, deps.Endpoint, deps.Tracing, deps.Metrics)
+			return newWebSocketHostFactory(deps.Config, deps.Endpoint, deps.Tracing, deps.Metrics, deps.IdentityKey)
 		},
 	}}
 }
 
 // newWebSocketHostFactory registers the websocket ID synthesizer with endpointService and
 // returns the factory of websocket hosts that config describes.
-func newWebSocketHostFactory(config driver.ConfigService, endpointService *endpoint.Service, tracerProvider tracing.Provider, metricsProvider metrics.Provider) (commdriver.HostFactory, error) {
+func newWebSocketHostFactory(config driver.ConfigService, endpointService *endpoint.Service, tracerProvider tracing.Provider, metricsProvider metrics.Provider, identityKey crypto.Signer) (commdriver.HostFactory, error) {
 	r := routing.NewEndpointServiceIDRouter(endpointService)
 	discovery := routing.NewServiceDiscovery(r, routing.Random())
 	endpointService.SetPublicKeyIDSynthesizer(&websocket.PKIDSynthesizer{})
-	restConfig, err := websocket.NewConfig(config)
+	restConfig, err := websocket.NewConfig(config, identityKey)
 	if err != nil {
 		return nil, err
 	}
@@ -122,6 +131,7 @@ func newHostFactory(in struct {
 	EndpointService *endpoint.Service
 	Metrics         metrics.Provider
 	Tracer          tracing.Provider
+	Key             identityKey
 },
 ) (commdriver.HostFactory, error) {
 	p, err := selectHostProvider(hostProviders{Config: in.Config, Providers: in.Providers})
@@ -131,5 +141,25 @@ func newHostFactory(in struct {
 	if err := in.EndpointService.AddPublicKeyExtractor(&comm.PKExtractor{}); err != nil {
 		return nil, err
 	}
-	return p.New(HostDeps{Config: in.Config, Endpoint: in.EndpointService, Metrics: in.Metrics, Tracing: in.Tracer})
+	return p.New(HostDeps{Config: in.Config, Endpoint: in.EndpointService, Metrics: in.Metrics, Tracing: in.Tracer, IdentityKey: in.Key.key})
+}
+
+// identityKey is the Key of the default identity, nil when the KMS driver leaves it in
+// fsc.identity.key.file.
+type identityKey struct {
+	key crypto.Signer
+}
+
+// keyRecorder is a KMS driver that records the Key of the identity Driver loads.
+type keyRecorder struct {
+	kmsdriver.Driver
+	key *identityKey
+}
+
+func (r keyRecorder) Load(ctx context.Context, c kmsdriver.Config) (*kmsdriver.Identity, error) {
+	ident, err := r.Driver.Load(ctx, c)
+	if err == nil {
+		r.key.key = ident.Key
+	}
+	return ident, err
 }
