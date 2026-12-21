@@ -29,8 +29,9 @@ func (s *SignerService) GetSigner(id view.Identity) (view.Signer, error) {
 // the signer holds the key for id, not that id belongs to an MSP. An idemix
 // identity deserializes only if the node has a local idemix MSP from the same
 // issuer, and a local idemix MSP loads only with the node's own credential.
-// A verifier it deserializes is cached for the life of the node; use
-// LookupVerifier for identities chosen by a remote party.
+// A verifier it deserializes is kept in the bounded cache of fsc.sig.cache.size,
+// where verifiers for identities chosen by a remote party would evict the ones
+// the node uses; use LookupVerifier for those.
 func (s *SignerService) GetVerifier(id view.Identity) (view.Verifier, error) {
 	return s.sigService.GetVerifier(id)
 }
@@ -43,8 +44,8 @@ type verifierLookup interface {
 
 // LookupVerifier returns the verifier for id like GetVerifier, but does not
 // cache a verifier it has to deserialize, so identities chosen by a remote
-// party cannot grow the signature service's cache. A signature service that
-// cannot look up without caching falls back to GetVerifier.
+// party cannot evict verifiers from the signature service's cache. A signature
+// service that cannot look up without caching falls back to GetVerifier.
 func (s *SignerService) LookupVerifier(id view.Identity) (view.Verifier, error) {
 	if l, ok := s.sigService.(verifierLookup); ok {
 		return l.LookupVerifier(id)

@@ -116,7 +116,9 @@ func (o *Service) RegisterSigner(ctx context.Context, identity view.Identity, si
 // RegisterEphemeralSigner is [Service.RegisterSigner] for a signer the service's deserializer
 // can rebuild from identity, such as an idemix pseudonym's: the service keeps signer and
 // verifier in its bounded caches, and rebuilds them with the deserializer once evicted.
-// [Service.IsMe] still finds identity after the eviction, in the signer store.
+// [Service.IsMe] still finds identity after the eviction, in the signer store. A signer the
+// deserializer cannot rebuild, such as one that exists only in memory, is lost once evicted:
+// register it with [Service.RegisterSigner].
 func (o *Service) RegisterEphemeralSigner(ctx context.Context, identity view.Identity, signer view.Signer, verifier view.Verifier) error {
 	return o.bindSigner(ctx, identity, signer, verifier, true)
 }

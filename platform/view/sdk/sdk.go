@@ -398,8 +398,6 @@ func (*Module) PostStart(_ context.Context, c *dig.Container) error {
 	return nil
 }
 
-// newSigDeserializer returns the node's signature deserializer with the x509 deserializer
-// added. The other platforms' Init add theirs after it, so x509 is tried first.
 // newSigCacheSize reads fsc.sig.cache.size, which bounds the caches of every signature service
 // of the node.
 func newSigCacheSize(cs driver.ConfigService) (sigconfig.CacheSize, error) {
@@ -410,6 +408,8 @@ func newSigService(deserializer driver.SigDeserializer, auditInfoKVS vstore.Audi
 	return sig.NewService(deserializer, auditInfoKVS, signerKVS, sig.WithCacheSize(int(size)))
 }
 
+// newSigDeserializer returns the node's signature deserializer with the x509 deserializer
+// added. The other platforms' Init add theirs after it, so x509 is tried first.
 func newSigDeserializer() driver.SigDeserializer {
 	d := sig.NewMultiplexDeserializer()
 	d.AddDeserializer(&x509.Deserializer{})
