@@ -19,7 +19,7 @@ type Manager struct {
 	AddDeserializerStub        func(drivera.SigDeserializer)
 	addDeserializerMutex       sync.RWMutex
 	addDeserializerArgsForCall []ManagerAddDeserializerArgs
-	AddMSPStub                 func(context.Context, string, string, string, driverb.GetIdentityFunc) error
+	AddMSPStub                 func(context.Context, string, string, string, driverb.GetIdentityFunc, func()) error
 	addMSPMutex                sync.RWMutex
 	addMSPArgsForCall          []ManagerAddMSPArgs
 	addMSPReturns              struct {
@@ -84,6 +84,7 @@ type ManagerAddMSPArgs struct {
 	Arg3 string
 	Arg4 string
 	Arg5 driverb.GetIdentityFunc
+	Arg6 func()
 }
 
 // ManagerSetDefaultIdentityArgs holds the arguments of one call to SetDefaultIdentity.
@@ -131,16 +132,16 @@ func (fake *Manager) AddDeserializerArgs() []ManagerAddDeserializerArgs {
 	return args
 }
 
-func (fake *Manager) AddMSP(arg1 context.Context, arg2 string, arg3 string, arg4 string, arg5 driverb.GetIdentityFunc) error {
+func (fake *Manager) AddMSP(arg1 context.Context, arg2 string, arg3 string, arg4 string, arg5 driverb.GetIdentityFunc, arg6 func()) error {
 	fake.addMSPMutex.Lock()
 	ret, specificReturn := fake.addMSPReturnsOnCall[len(fake.addMSPArgsForCall)]
-	fake.addMSPArgsForCall = append(fake.addMSPArgsForCall, ManagerAddMSPArgs{arg1, arg2, arg3, arg4, arg5})
+	fake.addMSPArgsForCall = append(fake.addMSPArgsForCall, ManagerAddMSPArgs{arg1, arg2, arg3, arg4, arg5, arg6})
 	stub := fake.AddMSPStub
 	fakeReturns := fake.addMSPReturns
-	fake.recordInvocation("AddMSP", []interface{}{arg1, arg2, arg3, arg4, arg5})
+	fake.recordInvocation("AddMSP", []interface{}{arg1, arg2, arg3, arg4, arg5, arg6})
 	fake.addMSPMutex.Unlock()
 	if stub != nil {
-		return stub(arg1, arg2, arg3, arg4, arg5)
+		return stub(arg1, arg2, arg3, arg4, arg5, arg6)
 	}
 	if specificReturn {
 		return ret.result1
@@ -154,17 +155,17 @@ func (fake *Manager) AddMSPCallCount() int {
 	return len(fake.addMSPArgsForCall)
 }
 
-func (fake *Manager) AddMSPCalls(stub func(context.Context, string, string, string, driverb.GetIdentityFunc) error) {
+func (fake *Manager) AddMSPCalls(stub func(context.Context, string, string, string, driverb.GetIdentityFunc, func()) error) {
 	fake.addMSPMutex.Lock()
 	defer fake.addMSPMutex.Unlock()
 	fake.AddMSPStub = stub
 }
 
-func (fake *Manager) AddMSPArgsForCall(i int) (context.Context, string, string, string, driverb.GetIdentityFunc) {
+func (fake *Manager) AddMSPArgsForCall(i int) (context.Context, string, string, string, driverb.GetIdentityFunc, func()) {
 	fake.addMSPMutex.RLock()
 	defer fake.addMSPMutex.RUnlock()
 	argsForCall := fake.addMSPArgsForCall[i]
-	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3, argsForCall.Arg4, argsForCall.Arg5
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3, argsForCall.Arg4, argsForCall.Arg5, argsForCall.Arg6
 }
 
 func (fake *Manager) AddMSPArgs() []ManagerAddMSPArgs {

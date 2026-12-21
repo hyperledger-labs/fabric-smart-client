@@ -225,7 +225,9 @@ func (p *FSNProvider) startNetwork(ctx context.Context, name string) error {
 // waits for a network still being built to close it too. The networks stay cached, so a later
 // FabricNetworkService returns the stopped one. Networks and channels that were never opened
 // are not created. A network service is closed only if it implements io.Closer. A failure on one
-// network does not prevent closing the others; the failures are returned joined.
+// network does not prevent closing the others; the failures are returned joined. Closing a
+// Fabric network also closes its local membership, which stops its idemix identity
+// provisioning.
 func (p *FSNProvider) Stop() error {
 	var errs []error
 	for _, name := range p.config.Names() {

@@ -40,7 +40,8 @@ func (i *IdentityLoader) Load(ctx context.Context, manager driver.Manager, c con
 	if c.CacheSize > 0 {
 		cacheSize = c.CacheSize
 	}
-	if err := manager.AddMSP(ctx, c.ID, c.MSPType, provider.EnrollmentID(), NewIdentityCache(provider.Identity, cacheSize, nil).Identity); err != nil {
+	cache := NewIdentityCache(provider.Identity, cacheSize, nil)
+	if err := manager.AddMSP(ctx, c.ID, c.MSPType, provider.EnrollmentID(), cache.Identity, cache.Close); err != nil {
 		return errors.Wrapf(err, "failed adding idemix msp [%s]", manager.Config().TranslatePath(c.Path))
 	}
 	logger.Debugf("added %s msp for id %s with cache of size %d", c.MSPType, c.ID+"@"+provider.EnrollmentID(), cacheSize)

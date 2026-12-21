@@ -10,8 +10,12 @@ import (
 	"context"
 	"errors"
 	"os"
+	"runtime"
+	"strings"
 	"testing"
+	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
@@ -77,6 +81,54 @@ func TestIdemixTypeFolder(t *testing.T) { //nolint:paralleltest // idemix key im
 	for _, s := range mspManager.Msps()[:4] {
 		require.NotNil(t, mspManager.GetIdentityInfoByLabel("idemix", s))
 	}
+}
+
+// provisioningGoroutines counts the running idemix cache provisioning goroutines.
+func provisioningGoroutines() int {
+	buf := make([]byte, 1<<22)
+	return strings.Count(string(buf[:runtime.Stack(buf, true)]), "idemix.(*IdentityCache).provisionIdentities(")
+}
+
+// TestRefreshStopsIdemixProvisioning loads idemix MSPs the way a node does, and
+// checks that Refresh stops the provisioning goroutines of the caches it
+// replaces and Close stops the rest.
+func TestRefreshStopsIdemixProvisioning(t *testing.T) { //nolint:paralleltest // counts goroutines process-wide; idemix key import races inside fabric-amcl
+	cs, err := vconfig.NewService("./testdata/idemixtypefolder")
+	require.NoError(t, err)
+	kvsStore, err := memory.NewDriver().NewKVS(t.Context(), vstore.StoreSpec{})
+	require.NoError(t, err)
+	kvss, err := kvs.New(kvsStore, "", kvs.DefaultCacheSize)
+	require.NoError(t, err)
+	configService, err := config.NewService(cs, "default")
+	require.NoError(t, err)
+	mspManager := identity.NewLocalMSPManager(configService, kvss, nil, nil, nil, sig.NewMultiplexDeserializer(), 1)
+
+	idemixMSPs := []string{"idemix", "manager.id1", "manager.id2", "manager.id3"}
+	// Each first identity request starts the provisioning of that MSP's cache.
+	useIdemixMSPs := func() {
+		for _, name := range idemixMSPs {
+			_, err := mspManager.GetIdentityByID(t.Context(), name)
+			require.NoError(t, err)
+		}
+	}
+
+	before := provisioningGoroutines()
+	require.NoError(t, mspManager.Load(t.Context()))
+	useIdemixMSPs()
+	require.Equal(t, before+len(idemixMSPs), provisioningGoroutines())
+
+	for range 2 {
+		require.NoError(t, mspManager.Refresh(t.Context()))
+		useIdemixMSPs()
+		require.EventuallyWithT(t, func(c *assert.CollectT) {
+			assert.Equal(c, before+len(idemixMSPs), provisioningGoroutines())
+		}, time.Second, 10*time.Millisecond, "Refresh must stop the provisioning of the caches it replaces")
+	}
+
+	require.NoError(t, mspManager.Close())
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		assert.Equal(c, before, provisioningGoroutines())
+	}, time.Second, 10*time.Millisecond, "Close must stop the provisioning of every cache")
 }
 
 func TestRegisterX509LocalMSP(t *testing.T) {
@@ -193,7 +245,7 @@ type mspManager interface {
 	CacheSize() int
 	Config() driver.Config
 	IsMe(ctx context.Context, id view.Identity) bool
-	AddMSP(ctx context.Context, name, mspType, enrollmentID string, IdentityGetter fdriver.GetIdentityFunc) error
+	AddMSP(ctx context.Context, name, mspType, enrollmentID string, IdentityGetter fdriver.GetIdentityFunc, closer func()) error
 	GetIdentityByID(ctx context.Context, id string) (view.Identity, error)
 	Identity(ctx context.Context, label string) (view.Identity, error)
 	GetIdentityInfoByIdentity(ctx context.Context, mspType string, id view.Identity) *driver.MSP
@@ -308,7 +360,7 @@ func TestService_GetIdentityByID(t *testing.T) {
 
 	require.NoError(t, mspManager.AddMSP(t.Context(), "apple", identity.BccspMSP, "enrollment1", func(context.Context) (view.Identity, []byte, error) {
 		return id, nil, nil
-	}))
+	}, nil))
 
 	t.Run("ByMSPName", func(t *testing.T) {
 		t.Parallel()
@@ -349,7 +401,7 @@ func TestService_Identity(t *testing.T) {
 	id := view.Identity("id1")
 	require.NoError(t, mspManager.AddMSP(t.Context(), "apple", identity.BccspMSP, "enrollment1", func(context.Context) (view.Identity, []byte, error) {
 		return id, nil, nil
-	}))
+	}, nil))
 
 	t.Run("Success", func(t *testing.T) {
 		t.Parallel()
@@ -373,7 +425,7 @@ func TestService_GetIdentityInfoByIdentity_BCCSP(t *testing.T) {
 
 	require.NoError(t, mspManager.AddMSP(t.Context(), "apple", identity.BccspMSP, "enrollment1", func(context.Context) (view.Identity, []byte, error) {
 		return id, nil, nil
-	}))
+	}, nil))
 
 	t.Run("MatchingDefaultMSP", func(t *testing.T) {
 		t.Parallel()
@@ -397,7 +449,7 @@ func TestService_AddMSPRegistersLocalIdentity(t *testing.T) {
 
 	require.NoError(t, mspManager.AddMSP(t.Context(), "apple", identity.BccspMSP, "enrollment1", func(context.Context) (view.Identity, []byte, error) {
 		return id, nil, nil
-	}))
+	}, nil))
 
 	require.Zero(t, binderService.BindCallCount())
 	require.Equal(t, 1, binderService.AddLocalIdentitiesCallCount())
@@ -412,7 +464,7 @@ func TestService_GetIdentityInfoByIdentity_Idemix(t *testing.T) {
 	idemixID := view.Identity("idemix_id")
 	require.NoError(t, mspManager.AddMSP(t.Context(), "orange", identity.IdemixMSP, "enrollment2", func(context.Context) (view.Identity, []byte, error) {
 		return idemixID, nil, nil
-	}))
+	}, nil))
 
 	t.Run("Success", func(t *testing.T) {
 		t.Parallel()
@@ -439,7 +491,7 @@ func TestService_AnonymousIdentity(t *testing.T) {
 
 		require.NoError(t, mspManager.AddMSP(t.Context(), "idemix", identity.IdemixMSP, "idemix_enrollment", func(context.Context) (view.Identity, []byte, error) {
 			return idemixID, nil, nil
-		}))
+		}, nil))
 
 		anonID, err := mspManager.AnonymousIdentity(t.Context())
 		require.NoError(t, err)
@@ -465,7 +517,7 @@ func TestService_AnonymousIdentity(t *testing.T) {
 
 		require.NoError(t, mspManager.AddMSP(t.Context(), "idemix", identity.IdemixMSP, "idemix_enrollment", func(context.Context) (view.Identity, []byte, error) {
 			return idemixID, nil, nil
-		}))
+		}, nil))
 
 		anonID, err := mspManager.AnonymousIdentity(t.Context())
 		require.Error(t, err)
@@ -494,7 +546,7 @@ func TestService_PassesCallerContext(t *testing.T) {
 		ctx := callerContext(t)
 		require.NoError(t, mspManager.AddMSP(ctx, "idemix", identity.IdemixMSP, "", func(context.Context) (view.Identity, []byte, error) {
 			return view.Identity("idemix_id"), nil, nil
-		}))
+		}, nil))
 		_, err := mspManager.AnonymousIdentity(ctx)
 		require.NoError(t, err)
 		c, _, _ := binderService.BindArgsForCall(0)
@@ -519,7 +571,7 @@ func TestService_PassesCallerContext(t *testing.T) {
 		require.NoError(t, mspManager.AddMSP(ctx, "idemix", identity.IdemixMSP, "", func(c context.Context) (view.Identity, []byte, error) {
 			got = callerValue(c)
 			return view.Identity("idemix_id"), nil, nil
-		}))
+		}, nil))
 		_, err := mspManager.GetIdentityByID(ctx, "idemix")
 		require.NoError(t, err)
 		require.Equal(t, "caller", got)

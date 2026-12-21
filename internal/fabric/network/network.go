@@ -8,6 +8,7 @@ package network
 
 import (
 	"context"
+	"io"
 	"slices"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
@@ -121,8 +122,10 @@ func (n *Network) openChannel(r openRequest) (driver.Channel, error) {
 // Close closes every channel this network has opened so far, and waits for a channel still being
 // opened to close it too. The channels stay cached, so a later Channel returns the closed one. A
 // channel factory opens only the channels that fabric.<network>.channels declares, so those are
-// the ones to look at. Channels that were configured but never opened are not created. A failure
-// to close one channel does not prevent closing the others; the failures are returned joined.
+// the ones to look at. Channels that were configured but never opened are not created. It then
+// closes the local membership if that implements io.Closer, which stops its idemix identity
+// provisioning. A failure to close one channel does not prevent closing the others or the local
+// membership; the failures are returned joined.
 func (n *Network) Close() error {
 	var errs []error
 	for _, name := range n.ConfigService().ChannelIDs() {
@@ -132,6 +135,11 @@ func (n *Network) Close() error {
 		}
 		if err := ch.Close(); err != nil {
 			errs = append(errs, errors.Wrapf(err, "failed closing channel [%s:%s]", n.name, name))
+		}
+	}
+	if c, ok := n.localMembership.(io.Closer); ok {
+		if err := c.Close(); err != nil {
+			errs = append(errs, errors.Wrapf(err, "failed closing local membership of [%s]", n.name))
 		}
 	}
 	return errors.Join(errs...)

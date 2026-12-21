@@ -101,6 +101,30 @@ func TestNetworkClose_ChannelCloseFails(t *testing.T) {
 	assert.True(t, healthy.closed)
 }
 
+// closingMembership is a local membership that records whether it was closed.
+type closingMembership struct {
+	driver.LocalMembership
+	closed bool
+}
+
+func (m *closingMembership) Close() error {
+	m.closed = true
+	return nil
+}
+
+// TestNetworkClose_ClosesLocalMembership checks Close also closes a local membership that
+// implements io.Closer, which stops its identity provisioning.
+func TestNetworkClose_ClosesLocalMembership(t *testing.T) {
+	t.Parallel()
+
+	lm := &closingMembership{}
+	n, err := NewNetwork("net", stubConfigService{}, nil, lm, nil, nil, nil)
+	require.NoError(t, err)
+
+	require.NoError(t, n.Close())
+	assert.True(t, lm.closed)
+}
+
 // TestNetworkClose_KeepsClosedChannels checks a lookup while Close runs, as a committer still
 // processing a block makes, gets the closed channel instead of opening a new one.
 func TestNetworkClose_KeepsClosedChannels(t *testing.T) {
