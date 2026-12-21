@@ -610,6 +610,7 @@ func (n *Network) bootstrapIdemix() {
 		sess, err := n.Idemixgen(commands.CAKeyGen{
 			NetworkPrefix: n.Prefix,
 			Output:        output,
+			Aries:         org.IdemixAries,
 		})
 		gomega.Expect(err).NotTo(gomega.HaveOccurred())
 		gomega.Eventually(sess, n.EventuallyTimeout).Should(gexec.Exit(0))
@@ -631,6 +632,7 @@ func (n *Network) bootstrapExtraIdentities() {
 					OrgUnit:          org.Domain,
 					EnrollmentID:     identity.EnrollmentID,
 					RevocationHandle: fmt.Sprintf("1%d%d", i, j),
+					Aries:            org.IdemixAries,
 				})
 				gomega.Expect(err).NotTo(gomega.HaveOccurred())
 				gomega.Eventually(sess, n.EventuallyTimeout).Should(gexec.Exit(0))

@@ -56,22 +56,19 @@ func NewKSVBCCSP(kvsStore keystore.KVS, curveID math.CurveID, aries bool) (types
 	return cryptoProvider, nil
 }
 
+// GetCurveAndTranslator returns the curve and the translator idemix uses for curveID.
 func GetCurveAndTranslator(curveID math.CurveID) (*math.Curve, idemixcrypto.Translator, error) {
-	curve := math.Curves[curveID]
-	var tr idemixcrypto.Translator
 	switch curveID {
-	case math.BN254:
-		tr = &amcl.Gurvy{C: curve}
-	case math.BLS12_377_GURVY:
-		tr = &amcl.Gurvy{C: curve}
 	case math.FP256BN_AMCL:
-		tr = &amcl.Fp256bn{C: curve}
+		curve := math.Curves[curveID]
+		return curve, &amcl.Fp256bn{C: curve}, nil
 	case math.FP256BN_AMCL_MIRACL:
-		tr = &amcl.Fp256bnMiracl{C: curve}
-	case math.BLS12_381_BBS:
-		tr = &amcl.Gurvy{C: curve}
+		curve := math.Curves[curveID]
+		return curve, &amcl.Fp256bnMiracl{C: curve}, nil
+	case math.BN254, math.BLS12_377_GURVY, math.BLS12_381, math.BLS12_381_GURVY, math.BLS12_381_BBS, math.BLS12_381_BBS_GURVY:
+		curve := math.Curves[curveID]
+		return curve, &amcl.Gurvy{C: curve}, nil
 	default:
 		return nil, nil, errors.Errorf("unsupported curve ID: %d", curveID)
 	}
-	return curve, tr, nil
 }

@@ -23,11 +23,14 @@ func TestNewBCCSP(t *testing.T) {
 
 	// Supported curves
 	curves := []math.CurveID{
-		math.BN254,
-		math.BLS12_377_GURVY,
 		math.FP256BN_AMCL,
+		math.BN254,
 		math.FP256BN_AMCL_MIRACL,
+		math.BLS12_381,
+		math.BLS12_377_GURVY,
+		math.BLS12_381_GURVY,
 		math.BLS12_381_BBS,
+		math.BLS12_381_BBS_GURVY,
 	}
 
 	for _, curveID := range curves {
@@ -37,7 +40,7 @@ func TestNewBCCSP(t *testing.T) {
 	}
 
 	// Unsupported curve
-	bccsp, err := NewBCCSP(math.CurveID(3))
+	bccsp, err := NewBCCSP(math.CurveID(len(math.Curves)))
 	require.ErrorContains(t, err, "unsupported curve ID")
 	require.Nil(t, bccsp)
 }
@@ -59,7 +62,7 @@ func TestNewKSVBCCSP(t *testing.T) {
 	require.NotNil(t, bccspAries)
 
 	// Unsupported curve
-	bccspInvalid, err := NewKSVBCCSP(kvs, math.CurveID(3), false)
+	bccspInvalid, err := NewKSVBCCSP(kvs, math.CurveID(len(math.Curves)), false)
 	require.ErrorContains(t, err, "unsupported curve ID")
 	require.Nil(t, bccspInvalid)
 }
@@ -72,7 +75,7 @@ func TestGetCurveAndTranslator(t *testing.T) {
 	require.NotNil(t, curve)
 	require.NotNil(t, tr)
 
-	curveInvalid, trInvalid, errInvalid := GetCurveAndTranslator(math.CurveID(3))
+	curveInvalid, trInvalid, errInvalid := GetCurveAndTranslator(math.CurveID(len(math.Curves)))
 	require.ErrorContains(t, errInvalid, "unsupported curve ID")
 	require.Nil(t, curveInvalid)
 	require.Nil(t, trInvalid)
