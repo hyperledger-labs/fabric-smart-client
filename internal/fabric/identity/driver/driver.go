@@ -54,7 +54,9 @@ type DeserializerManager interface {
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/manager.go -fake-name Manager . Manager
 type Manager interface {
 	AddDeserializer(deserializer vdriver.SigDeserializer)
-	AddMSP(ctx context.Context, name, mspType, enrollmentID string, idGetter driver.GetIdentityFunc) error
+	// AddMSP adds a local MSP. closer, if not nil, releases what idGetter holds; the manager
+	// calls it on a reload or when it is closed.
+	AddMSP(ctx context.Context, name, mspType, enrollmentID string, idGetter driver.GetIdentityFunc, closer func()) error
 	Config() Config
 	DefaultMSP() string
 	SignerService() SignerService

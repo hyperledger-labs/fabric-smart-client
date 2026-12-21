@@ -61,8 +61,8 @@ func NewIdentityCache(backed IdentityCacheBackendFunc, size int, cacheOpts *Iden
 // Close stops the background identity provisioning. It blocks until provisioning has
 // stopped, which can take as long as a backend call in progress; after it returns, no
 // identity is cached and no backend call starts. Identities already in the cache are still
-// served. It should be called when the IdentityCache is no longer needed, to release the
-// provisioning goroutine. Close is safe to call more than once and from several goroutines.
+// served. Whoever drops the IdentityCache calls Close, to release the provisioning goroutine.
+// Close is safe to call more than once and from several goroutines.
 func (c *IdentityCache) Close() {
 	// Waits for a provisioning start in progress, and keeps a later Identity call from
 	// starting one.

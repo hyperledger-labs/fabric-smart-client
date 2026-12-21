@@ -53,11 +53,13 @@ func TestIdentityLoader_Load(t *testing.T) { //nolint:paralleltest // idemix key
 	require.NoError(t, err)
 	require.Equal(t, 1, mockManager.AddMSPCallCount())
 	require.Equal(t, 1, mockManager.AddDeserializerCallCount())
-	_, id, mspType, enrollmentID, idGetter := mockManager.AddMSPArgsForCall(0)
+	_, id, mspType, enrollmentID, idGetter, closer := mockManager.AddMSPArgsForCall(0)
 	require.Equal(t, "idemix", id)
 	require.Equal(t, idemix.MSPType, mspType)
 	require.NotEmpty(t, enrollmentID)
 	require.NotNil(t, idGetter)
+	require.NotNil(t, closer, "the cache must be handed over to be closed")
+	closer()
 
 	// Error path: invalid config path
 	mockConfigErr := &mock.Config{}
@@ -126,7 +128,7 @@ func TestFolderIdentityLoader_Load(t *testing.T) { //nolint:paralleltest // idem
 	require.NoError(t, err)
 	require.Equal(t, 2, mockManagerSameIssuer.AddMSPCallCount())
 	for i, dir := range []string{"idemix", "idemix2"} {
-		_, name, mspType, _, _ := mockManagerSameIssuer.AddMSPArgsForCall(i)
+		_, name, mspType, _, _, _ := mockManagerSameIssuer.AddMSPArgsForCall(i)
 		require.Equal(t, dir, name, "the MSP is named after its directory")
 		require.Equal(t, idemix.MSPType, mspType)
 	}

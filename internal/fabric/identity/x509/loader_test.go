@@ -36,7 +36,7 @@ func TestIdentityLoader_Load(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 1, mMgr.AddDeserializerCallCount())
 	require.Equal(t, 1, mMgr.AddMSPCallCount())
-	_, name, _, _, _ := mMgr.AddMSPArgsForCall(0)
+	_, name, _, _, _, _ := mMgr.AddMSPArgsForCall(0)
 	require.Equal(t, "test-id", name)
 	require.Equal(t, 1, mMgr.SetDefaultIdentityCallCount())
 }
@@ -177,7 +177,7 @@ func TestFolderIdentityLoader_Load(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, 1, mMgr.AddMSPCallCount())
-	_, name, _, _, _ := mMgr.AddMSPArgsForCall(0)
+	_, name, _, _, _, _ := mMgr.AddMSPArgsForCall(0)
 	require.Equal(t, "org1", name)
 }
 

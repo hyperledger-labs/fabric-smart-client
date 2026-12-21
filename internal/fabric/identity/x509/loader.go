@@ -58,7 +58,7 @@ func (*IdentityLoader) Load(ctx context.Context, manager driver.Manager, c confi
 	}
 
 	manager.AddDeserializer(provider)
-	if err := manager.AddMSP(ctx, c.ID, c.MSPType, provider.EnrollmentID(), provider.Identity); err != nil {
+	if err := manager.AddMSP(ctx, c.ID, c.MSPType, provider.EnrollmentID(), provider.Identity, nil); err != nil {
 		return errors.WithMessagef(err, "failed adding MSP [%s]", c.ID)
 	}
 

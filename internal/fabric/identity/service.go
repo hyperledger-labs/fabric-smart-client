@@ -103,7 +103,10 @@ type service struct {
 	mspsByEnrollmentID  map[string]*driver.MSP
 	mspsByTypeAndName   map[string]*driver.MSP
 	bccspMspsByIdentity map[string]*driver.MSP
-	cacheSize           int
+	// closers release what the identity getters of msps hold, such as the
+	// provisioning goroutine of an idemix identity cache.
+	closers   []func()
+	cacheSize int
 }
 
 func NewLocalMSPManager(
@@ -337,7 +340,8 @@ func (s *service) RegisterIdemixMSP(ctx context.Context, id, path, mspID string)
 	}
 
 	s.deserializerManager.AddDeserializer(provider)
-	if err := s.AddMSP(ctx, id, IdemixMSP, provider.EnrollmentID(), idemix.NewIdentityCache(provider.Identity, s.cacheSize, nil).Identity); err != nil {
+	cache := idemix.NewIdentityCache(provider.Identity, s.cacheSize, nil)
+	if err := s.AddMSP(ctx, id, IdemixMSP, provider.EnrollmentID(), cache.Identity, cache.Close); err != nil {
 		return errors.Wrapf(err, "failed adding idemix msp [%s] to [%s]", id, path)
 	}
 	logger.Debugf("added IdemixMSP msp for id %s with cache of size %d", id+"@"+provider.EnrollmentID(), s.cacheSize)
@@ -354,7 +358,7 @@ func (s *service) RegisterX509MSP(ctx context.Context, id, path, mspID string) e
 	}
 
 	s.deserializerManager.AddDeserializer(provider)
-	if err := s.AddMSP(ctx, id, BccspMSP, provider.EnrollmentID(), provider.Identity); err != nil {
+	if err := s.AddMSP(ctx, id, BccspMSP, provider.EnrollmentID(), provider.Identity, nil); err != nil {
 		return errors.Wrapf(err, "failed adding bccsp msp [%s] to [%s]", id, path)
 	}
 
@@ -363,6 +367,8 @@ func (s *service) RegisterX509MSP(ctx context.Context, id, path, mspID string) e
 
 // Refresh discards everything derived from the configured MSPs and builds it
 // again, so that identities added or removed since the last load are picked up.
+// It releases what the discarded MSPs hold, such as idemix identity caches,
+// first.
 //
 // It fails, leaving the service without a default identity, if the reload cannot
 // produce one. Keeping the previous identity across a reload that dropped its
@@ -374,6 +380,7 @@ func (s *service) Refresh(ctx context.Context) error {
 	defer s.mspsMutex.Unlock()
 
 	// clean caches
+	s.runClosers()
 	s.msps = nil
 	s.mspsByTypeAndName = map[string]*driver.MSP{}
 	s.bccspMspsByIdentity = map[string]*driver.MSP{}
@@ -384,7 +391,27 @@ func (s *service) Refresh(ctx context.Context) error {
 	return s.loadLocalMSPs(ctx)
 }
 
-func (s *service) AddMSP(ctx context.Context, name, mspType, enrollmentID string, identityGetter fdriver.GetIdentityFunc) error {
+// Close releases what the local MSPs hold, such as the provisioning goroutines of
+// idemix identity caches. Identities can still be requested afterwards, but a
+// closed idemix cache is no longer refilled in the background: once it is empty,
+// each request waits out the cache timeout before it goes to the backend.
+func (s *service) Close() error {
+	s.mspsMutex.Lock()
+	defer s.mspsMutex.Unlock()
+
+	s.runClosers()
+	return nil
+}
+
+// runClosers runs and forgets the closers. The caller holds mspsMutex.
+func (s *service) runClosers() {
+	for _, c := range s.closers {
+		c()
+	}
+	s.closers = nil
+}
+
+func (s *service) AddMSP(ctx context.Context, name, mspType, enrollmentID string, identityGetter fdriver.GetIdentityFunc, closer func()) error {
 	if mspType == BccspMSP && s.binderService != nil {
 		id, _, err := identityGetter(ctx)
 		if err != nil {
@@ -417,6 +444,9 @@ func (s *service) AddMSP(ctx context.Context, name, mspType, enrollmentID string
 		s.mspsByEnrollmentID[enrollmentID] = m
 	}
 	s.msps = append(s.msps, m)
+	if closer != nil {
+		s.closers = append(s.closers, closer)
+	}
 	return nil
 }
 
