@@ -95,7 +95,7 @@ type ExtraCAPoolProvider interface {
 // claimed peer ID does not match the client certificate, and the client rejects any server
 // whose certificate does not match the peer ID it dialed. That binding is what prevents peer ID
 // spoofing (issues #871, #1037), so the transport certificate and the application identity
-// must remain the same key until an application-layer binding replaces it (issue #719).
+// must remain the same key.
 //
 // The block therefore inherits nothing from fsc.tls: that block holds the listener
 // certificate, which is a different credential and would break the binding.
