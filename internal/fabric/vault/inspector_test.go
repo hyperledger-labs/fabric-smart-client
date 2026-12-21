@@ -11,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rwset"
 	fstore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
@@ -18,7 +19,7 @@ import (
 
 // newTestInspector returns an Inspector over an empty read-write set.
 func newTestInspector() *Inspector {
-	return &Inspector{Rws: driver.EmptyRWSet()}
+	return &Inspector{Rws: rwset.EmptyRWSet()}
 }
 
 // TestInspectorReadOnly checks that every write, and a direct ledger read, fails.

@@ -11,7 +11,8 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/protoutil"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rwset"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/vault"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
@@ -26,9 +27,17 @@ func CreateEnvelope(signer view.Signer, hdr *cb.Header, data []byte) (*cb.Envelo
 	return protoutil.CreateEnvelope(signer, hdr, data)
 }
 
-// EndorserTransactionReadWriteSet returns the read-write set of the endorser transaction
-// that payl carries on network, chdr being payl's channel header, as [UnmarshalTx] returns
-// them.
-func EndorserTransactionReadWriteSet(network string, payl *cb.Payload, chdr *cb.ChannelHeader) (driver.ReadWriteSet, error) {
-	return rwset.NewEndorserTransactionReader(network).Read(payl, chdr)
+// EndorserTransactionReadWriteSet returns, as a read-only [ReadWriteSet], the read-write set
+// of the endorser transaction that payl carries on network, chdr being payl's channel
+// header, as [UnmarshalTx] returns them.
+func EndorserTransactionReadWriteSet(network string, payl *cb.Payload, chdr *cb.ChannelHeader) (ReadWriteSet, error) {
+	upe, err := rwset.UnpackEnvelopeFromPayloadAndCHHeader(network, payl, chdr)
+	if err != nil {
+		return ReadWriteSet{}, errors.Wrapf(err, "failed unpacking envelope [%s]", chdr.TxId)
+	}
+	rws, err := vault.NewPopulator().Populate(upe.Results)
+	if err != nil {
+		return ReadWriteSet{}, errors.WithMessagef(err, "failed populating read-write set [%s]", chdr.TxId)
+	}
+	return ReadWriteSet{rws: rws}, nil
 }

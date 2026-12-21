@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace/noop"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rwset"
 	fstore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
 	fvault "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/vault/vaulttest"
@@ -68,7 +69,7 @@ func (*testArtifactProvider) NewMarshaller() Marshaller {
 
 func newVaultInterceptor(
 	logger logging.Logger,
-	rwSet driver.ReadWriteSet,
+	rwSet rwset.ReadWriteSet,
 	qe VersionedQueryExecutor,
 	txidStore TxStatusStore,
 	txid driver.TxID,
@@ -88,22 +89,22 @@ type testPopulator struct {
 	testMarshaller testMarshaller
 }
 
-func (p *testPopulator) Populate(rwsetBytes []byte, namespaces ...vstore.Namespace) (driver.ReadWriteSet, error) {
-	rwSet := driver.EmptyRWSet()
+func (p *testPopulator) Populate(rwsetBytes []byte, namespaces ...vstore.Namespace) (rwset.ReadWriteSet, error) {
+	rwSet := rwset.EmptyRWSet()
 	if err := p.testMarshaller.Append(&rwSet, rwsetBytes, namespaces...); err != nil {
-		return driver.ReadWriteSet{}, err
+		return rwset.ReadWriteSet{}, err
 	}
 	return rwSet, nil
 }
 
 type testMarshaller struct{}
 
-func (*testMarshaller) Marshal(_ string, rws *driver.ReadWriteSet) ([]byte, error) {
+func (*testMarshaller) Marshal(_ string, rws *rwset.ReadWriteSet) ([]byte, error) {
 	return json.Marshal(rws)
 }
 
-func (*testMarshaller) Append(destination *driver.ReadWriteSet, raw []byte, nss ...string) error {
-	source := &driver.ReadWriteSet{}
+func (*testMarshaller) Append(destination *rwset.ReadWriteSet, raw []byte, nss ...string) error {
+	source := &rwset.ReadWriteSet{}
 	err := json.Unmarshal(raw, source)
 	if err != nil {
 		return errors.Wrap(err, "provided invalid read-write set bytes, unmarshal failed")

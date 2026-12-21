@@ -15,6 +15,7 @@ import (
 
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rwset"
 	fstore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/iterators"
@@ -35,24 +36,24 @@ var ErrRWSetOpen = errors.New("read-write set is open")
 
 type TxInterceptor interface {
 	driver.RWSet
-	RWs() *driver.ReadWriteSet
+	RWs() *rwset.ReadWriteSet
 	Reopen(qe VersionedQueryExecutor) error
 }
 
 type Populator interface {
-	Populate(rwsetBytes []byte, namespaces ...vstore.Namespace) (driver.ReadWriteSet, error)
+	Populate(rwsetBytes []byte, namespaces ...vstore.Namespace) (rwset.ReadWriteSet, error)
 }
 
 type Marshaller interface {
-	Marshal(txID string, rws *driver.ReadWriteSet) ([]byte, error)
-	Append(destination *driver.ReadWriteSet, raw []byte, nss ...string) error
+	Marshal(txID string, rws *rwset.ReadWriteSet) ([]byte, error)
+	Append(destination *rwset.ReadWriteSet, raw []byte, nss ...string) error
 }
 
 type TxStatusStore interface {
 	GetTxStatus(ctx context.Context, txID driver.TxID) (*fstore.TxStatus, error)
 }
 
-type NewInterceptorFunc func(logger logging.Logger, rwSet driver.ReadWriteSet, qe VersionedQueryExecutor, vaultStore TxStatusStore, txid driver.TxID) TxInterceptor
+type NewInterceptorFunc func(logger logging.Logger, rwSet rwset.ReadWriteSet, qe VersionedQueryExecutor, vaultStore TxStatusStore, txid driver.TxID) TxInterceptor
 
 type txCommitIndex struct {
 	ctx         context.Context
@@ -63,7 +64,7 @@ type txCommitIndex struct {
 
 type commitInput struct {
 	txCommitIndex
-	rws *driver.ReadWriteSet
+	rws *rwset.ReadWriteSet
 }
 
 // Vault models a key-value Store that can be modified by committing rwsets.
@@ -226,13 +227,13 @@ func (v *Vault) SetDiscarded(ctx context.Context, txID driver.TxID, message stri
 func (v *Vault) NewRWSet(ctx context.Context, txID driver.TxID) (driver.RWSet, error) {
 	v.logger.Debugf("NewRWSet[%s]", txID)
 
-	return v.buildRWSet(ctx, txID, driver.EmptyRWSet(), vstore.LevelDefault)
+	return v.buildRWSet(ctx, txID, rwset.EmptyRWSet(), vstore.LevelDefault)
 }
 
 func (v *Vault) NewRWSetWithIsolationLevel(ctx context.Context, txID driver.TxID, isolationLevel vstore.IsolationLevel) (driver.RWSet, error) {
 	v.logger.Debugf("NewRWSet[%s]", txID)
 
-	return v.buildRWSet(ctx, txID, driver.EmptyRWSet(), isolationLevel)
+	return v.buildRWSet(ctx, txID, rwset.EmptyRWSet(), isolationLevel)
 }
 
 func (v *Vault) NewRWSetFromBytes(ctx context.Context, txID driver.TxID, rwsetBytes []byte) (driver.RWSet, error) {
@@ -245,7 +246,7 @@ func (v *Vault) NewRWSetFromBytes(ctx context.Context, txID driver.TxID, rwsetBy
 	return v.buildRWSet(ctx, txID, rwSet, vstore.LevelDefault)
 }
 
-func (v *Vault) buildRWSet(ctx context.Context, txID driver.TxID, rws driver.ReadWriteSet, isolationLevel vstore.IsolationLevel) (driver.RWSet, error) {
+func (v *Vault) buildRWSet(ctx context.Context, txID driver.TxID, rws rwset.ReadWriteSet, isolationLevel vstore.IsolationLevel) (driver.RWSet, error) {
 	qe, err := v.vaultStore.NewTxLockVaultReader(ctx, txID, isolationLevel)
 	if err != nil {
 		return nil, err

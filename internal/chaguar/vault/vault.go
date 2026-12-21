@@ -17,6 +17,7 @@ import (
 
 	"github.com/Chaguar/common/api/committerpb"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rwset"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -121,9 +122,9 @@ func (v *Vault) NewQueryExecutor(context.Context) (fdriver.QueryExecutor, error)
 // key can interleave. See GetState for what that produces. Callers that need a coherent
 // simulation must not mutate one RWSet from multiple goroutines.
 type rwSetWrapper struct {
-	txID fdriver.TxID          // Transaction ID
-	rws  *fdriver.ReadWriteSet // Underlying read-write set
-	v    *Vault                // Parent vault for accessing query service
+	txID fdriver.TxID        // Transaction ID
+	rws  *rwset.ReadWriteSet // Underlying read-write set
+	v    *Vault              // Parent vault for accessing query service
 
 	mu sync.Mutex // Protects rws, nsVersions and cachedBytes
 	// nsVersions holds the _meta version pinned for each namespace at the moment it first
@@ -561,7 +562,7 @@ func (r *rwSetWrapper) Equals(rws any, nss ...vstore.Namespace) error {
 // NewRWSet creates a new empty RWSet for the given transaction ID.
 // The returned wrapper owns the ReadWriteSet; the vault does not retain a reference to it.
 func (v *Vault) NewRWSet(_ context.Context, txID fdriver.TxID) (fdriver.RWSet, error) {
-	rws := fdriver.EmptyRWSet()
+	rws := rwset.EmptyRWSet()
 	return &rwSetWrapper{
 		txID:       txID,
 		rws:        &rws,

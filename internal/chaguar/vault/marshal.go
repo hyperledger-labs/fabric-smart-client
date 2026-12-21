@@ -16,6 +16,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rwset"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -37,7 +38,7 @@ func NewMarshaller() *Marshaller {
 // nsInfo maps each namespace to its version information and must contain an entry for every
 // namespace present in the RWSet. Returns an error if a namespace is missing from nsInfo or if
 // marshalling fails.
-func (*Marshaller) Marshal(txID string, rws *fdriver.ReadWriteSet, nsInfo map[vstore.Namespace]fdriver.RawVersion) ([]byte, error) {
+func (*Marshaller) Marshal(txID string, rws *rwset.ReadWriteSet, nsInfo map[vstore.Namespace]fdriver.RawVersion) ([]byte, error) {
 	logger.Debugf("Marshal rws into Chaguar proto [txID=%v]", txID)
 
 	type namespaceType struct {
@@ -167,8 +168,8 @@ func printVer(v *uint64) string {
 // reconstructed RWSet re-serializes to the versions it arrived with.
 // Returns an error if deserialization fails; see [Marshaller.Append] for what counts as
 // malformed.
-func (m *Marshaller) RWSetFromBytes(raw []byte, namespaces ...string) (*fdriver.ReadWriteSet, map[vstore.Namespace]fdriver.RawVersion, error) {
-	rws := fdriver.EmptyRWSet()
+func (m *Marshaller) RWSetFromBytes(raw []byte, namespaces ...string) (*rwset.ReadWriteSet, map[vstore.Namespace]fdriver.RawVersion, error) {
+	rws := rwset.EmptyRWSet()
 	nsVersions, err := m.Append(&rws, raw, namespaces...)
 	if err != nil {
 		return nil, nil, err
@@ -196,7 +197,7 @@ func (m *Marshaller) RWSetFromBytes(raw []byte, namespaces ...string) (*fdriver.
 // The payload is validated before destination is touched, so a failed Append leaves
 // destination unchanged. Returns an error if deserialization fails, if the input carries
 // unknown fields, or if the payload carries an invalid namespace ID.
-func (*Marshaller) Append(destination *fdriver.ReadWriteSet, raw []byte, namespaces ...string) (map[vstore.Namespace]fdriver.RawVersion, error) {
+func (*Marshaller) Append(destination *rwset.ReadWriteSet, raw []byte, namespaces ...string) (map[vstore.Namespace]fdriver.RawVersion, error) {
 	var txIn applicationpb.Tx
 	err := proto.Unmarshal(raw, &txIn)
 	if err == nil {

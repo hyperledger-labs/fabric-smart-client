@@ -63,34 +63,6 @@ func TestEndorserTransactionHandlerLoad(t *testing.T) {
 	})
 }
 
-func TestEndorserTransactionReaderRead(t *testing.T) {
-	t.Parallel()
-
-	t.Run("success", func(t *testing.T) {
-		t.Parallel()
-		results := rwset.BuildValidRWSetBytes(t)
-		_, payl, chdr, _, _, _ := rwset.BuildTestEnvelope(t, cb.HeaderType_ENDORSER_TRANSACTION, results)
-
-		reader := rwset.NewEndorserTransactionReader("test-network")
-		rws, err := reader.Read(payl, chdr)
-		require.NoError(t, err)
-
-		_, in := rws.ReadSet.Get("ns1", "k1")
-		require.True(t, in)
-		require.Equal(t, []byte("v2"), rws.WriteSet.Get("ns1", "k2"))
-		require.Equal(t, []byte("mv1"), rws.MetaWriteSet.Get("ns1", "k3")["m1"])
-	})
-
-	t.Run("populate error", func(t *testing.T) {
-		t.Parallel()
-		_, payl, chdr, _, _, _ := rwset.BuildTestEnvelope(t, cb.HeaderType_ENDORSER_TRANSACTION, []byte("bad-rwset"))
-		reader := rwset.NewEndorserTransactionReader("test-network")
-		_, err := reader.Read(payl, chdr)
-		require.Error(t, err)
-		require.ErrorContains(t, err, "provided invalid read-write set bytes")
-	})
-}
-
 func TestLoaderGetRWSetFromEnv(t *testing.T) {
 	t.Parallel()
 

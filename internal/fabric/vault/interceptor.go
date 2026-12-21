@@ -12,6 +12,7 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rwset"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -32,7 +33,7 @@ type Interceptor struct {
 	logger            logging.Logger
 	qe                VersionedQueryExecutor
 	vaultStore        TxStatusStore
-	rws               driver.ReadWriteSet
+	rws               rwset.ReadWriteSet
 	marshaller        Marshaller
 	versionComparator VersionComparator
 	closed            bool
@@ -42,7 +43,7 @@ type Interceptor struct {
 
 func NewInterceptor(
 	logger logging.Logger,
-	rwSet driver.ReadWriteSet,
+	rwSet rwset.ReadWriteSet,
 	qe VersionedQueryExecutor,
 	vaultStore TxStatusStore,
 	txID driver.TxID,
@@ -333,8 +334,8 @@ func (i *Interceptor) Equals(other any, nss ...string) error {
 // equalRWSets returns nil if other, an *Interceptor or *Inspector, has the same
 // reads, writes and metadata writes as rws in the namespaces nss, or in all
 // namespaces if nss is empty.
-func equalRWSets(rws *driver.ReadWriteSet, other any, nss []string) error {
-	var o *driver.ReadWriteSet
+func equalRWSets(rws *rwset.ReadWriteSet, other any, nss []string) error {
+	var o *rwset.ReadWriteSet
 	switch other := other.(type) {
 	case *Interceptor:
 		o = &other.rws
@@ -387,6 +388,6 @@ func (i *Interceptor) IsClosed() bool {
 	return i.closed
 }
 
-func (i *Interceptor) RWs() *driver.ReadWriteSet {
+func (i *Interceptor) RWs() *rwset.ReadWriteSet {
 	return &i.rws
 }

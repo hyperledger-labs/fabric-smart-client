@@ -176,8 +176,11 @@ func TestProcessedTransactionReadWriteSet(t *testing.T) {
 	pt := &ProcessedTransaction{pt: &mockLedgerProcessedTx{results: results}}
 	rws, err := pt.ReadWriteSet()
 	require.NoError(t, err)
-	require.Equal(t, []byte("v"), rws.WriteSet.Get("ns", "k"))
-	require.Contains(t, rws.Reads["ns"], "r")
+	value, err := rws.GetWrite("ns", "k")
+	require.NoError(t, err)
+	require.Equal(t, []byte("v"), value)
+	_, err = rws.GetReadVersion("ns", "r")
+	require.NoError(t, err)
 
 	pt = &ProcessedTransaction{pt: &mockLedgerProcessedTx{results: []byte("not a read-write set")}}
 	_, err = pt.ReadWriteSet()
