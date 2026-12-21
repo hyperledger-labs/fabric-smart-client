@@ -101,15 +101,19 @@ The default `FABRIC_VERSION` is defined in the project
 [Makefile](../../Makefile).
 
 The `*_VERSION` variables at the top of the [Makefile](../../Makefile) also pin
-every container image the tests run. nwo and the Postgres tests
-(`postgrestest`) name the same images, registry and tag included, and
-`TestImagePins` in `integration/nwo` fails when they run an image the `Makefile`
-does not pull, so a version bump changes both. Images come from `ghcr.io` where
-the project publishes there; Grafana and Postgres come from Docker Hub and
-Jaeger from `cr.jaegertracing.io`. Fabric's `baseos` and `ccenv` are the
-exception: `make` retags them to `hyperledger/fabric-baseos:latest` and
-`hyperledger/fabric-ccenv:latest`, because the peer configuration names those
-tags.
+every container image `make` pulls for the tests. nwo, the Postgres tests
+(`postgrestest`) and the EVM example name the same images, registry and tag
+included, and `TestImagePins` fails when they run an image the `Makefile` does
+not pull: the one in `integration/nwo` checks nwo and `postgrestest`, the one in
+`examples/evmiou/nwo/evm` checks Besu. A version bump therefore changes the
+`Makefile` pin and the Go constant that names the image. Fabric's `baseos` and
+`ccenv` are named differently: `make` retags them to
+`hyperledger/fabric-baseos:latest` and `hyperledger/fabric-ccenv:latest`,
+because the peer configuration names those tags, and `TestImagePins` does not
+check them. Images come from `ghcr.io` where the project publishes there;
+Grafana, Postgres and Besu come from Docker Hub and Jaeger from
+`cr.jaegertracing.io`. The chaincode images `make chaincode-images` builds are
+not pulled and have no pin.
 
 ### Chaguar
 

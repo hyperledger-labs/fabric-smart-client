@@ -30,7 +30,7 @@ import (
 var logger = logging.MustGetLogger()
 
 // DefaultBesuImage is the image StartBesu boots.
-const DefaultBesuImage = "hyperledger/besu:26.11.3"
+const DefaultBesuImage = "docker.io/hyperledger/besu:26.11.3"
 
 // DefaultChainID is the chain ID of the development chain StartBesu boots.
 const DefaultChainID int64 = 1337

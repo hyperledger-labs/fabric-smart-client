@@ -27,7 +27,7 @@ const PrometheusPort = 9090
 
 const (
 	PrometheusImg = "ghcr.io/prometheus/prometheus:v3.17.0"
-	GrafanaImg    = "grafana/grafana:13.4.0"
+	GrafanaImg    = "docker.io/grafana/grafana:13.4.0"
 )
 
 var RequiredImages = []string{

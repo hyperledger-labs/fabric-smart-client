@@ -16,17 +16,28 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/examples/evmiou/nwo/evm"
 )
 
-// TestBesuImagePin checks that the image StartBesu runs is the one
-// `make pull-images-evm` pulls. DefaultBesuImage has no registry prefix (Docker
-// resolves "hyperledger/besu:..." to docker.io), while the Makefile's pull line
-// names the registry, so the comparison adds it back.
-func TestBesuImagePin(t *testing.T) {
+// TestImagePins checks that every image the EVM example runs is one the Makefile pulls.
+func TestImagePins(t *testing.T) {
 	t.Parallel()
 
 	makefile, err := os.ReadFile("../../../../Makefile")
 	require.NoError(t, err)
-	version := regexp.MustCompile(`(?m)^BESU_VERSION \?= (\S+)$`).FindSubmatch(makefile)
-	require.NotNil(t, version, "no BESU_VERSION ?= line in the Makefile")
-	require.Contains(t, string(makefile), "\tdocker pull docker.io/hyperledger/besu:$(BESU_VERSION)\n")
-	require.Equal(t, "docker.io/"+evm.DefaultBesuImage, "docker.io/hyperledger/besu:"+string(version[1]))
+	pins := map[string]string{}
+	for _, m := range regexp.MustCompile(`(?m)^([A-Z0-9_]+_VERSION) \?= (\S+)$`).FindAllStringSubmatch(string(makefile), -1) {
+		pins[m[1]] = m[2]
+	}
+	require.NotEmpty(t, pins, "no NAME_VERSION ?= value lines in the Makefile")
+	var pulled []string
+	for _, m := range regexp.MustCompile(`(?m)^\tdocker pull (\S+)$`).FindAllStringSubmatch(string(makefile), -1) {
+		pulled = append(pulled, regexp.MustCompile(`\$\(([A-Z0-9_]+)\)`).ReplaceAllStringFunc(m[1], func(v string) string {
+			return pins[v[2:len(v)-1]]
+		}))
+	}
+
+	images := map[string]string{
+		"evm.DefaultBesuImage": evm.DefaultBesuImage,
+	}
+	for name, ref := range images {
+		require.Contains(t, pulled, ref, "%s is not an image the Makefile pulls", name)
+	}
 }
