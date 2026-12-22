@@ -8,6 +8,7 @@ package state
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"testing"
 
@@ -83,4 +84,41 @@ func TestAddInputByLinearIDReadsStorage(t *testing.T) {
 			require.Equal(t, 1, rws.NumReads("assetns"))
 		})
 	}
+}
+
+// AddInputByLinearID takes the field mapping of the state from storage too, also when
+// the transaction writes other metadata on the key, which a read from both would
+// return in place of the stored mapping.
+func TestAddInputByLinearIDReadsStoredMapping(t *testing.T) {
+	t.Parallel()
+	const ns, id = "assetns", "a1"
+	secret := []byte("secret")
+	digest := sha256.Sum256(secret)
+	committed, err := json.Marshal(&Asset{ID: id, PrivateProperties: digest[:]})
+	require.NoError(t, err)
+	k, err := fieldMappingKey(ns, id)
+	require.NoError(t, err)
+	mapping, err := json.Marshal(map[string][]byte{"PrivateProperties": secret})
+	require.NoError(t, err)
+
+	rws := &platformRWSet{
+		testRWSet:  newTestRWSet(),
+		committed:  map[vstore.PKey]vstore.RawValue{id: committed},
+		defaultOpt: driver.FromStorage,
+	}
+	rws.committedMetadata = map[vstore.Namespace]map[vstore.PKey]vstore.Metadata{ns: {id: {k: mapping}}}
+	// the transaction writes metadata of its own on the key, without the mapping
+	require.NoError(t, rws.SetStateMetadata(t.Context(), ns, id, vstore.Metadata{"sbe": []byte("policy")}))
+	driverTx := newTestDriverTransaction(rws)
+	driverTx.chaincode = ns
+	conf := &fdrivermock.ConfigService{}
+	conf.DriverNameReturns(fabric.DriverName)
+	fns := &fdrivermock.FabricNetworkService{}
+	fns.ConfigServiceReturns(conf)
+	endorserTx := &endorser.Transaction{Transaction: fabric.NewTransaction(fabric.NewNetworkService(nil, fns, "net"), driverTx)}
+	tx := &Transaction{Transaction: endorserTx, Namespace: newNamespace(endorserTx)}
+
+	var in Asset
+	require.NoError(t, tx.AddInputByLinearID(t.Context(), id, &in))
+	require.Equal(t, secret, in.PrivateProperties)
 }
