@@ -49,7 +49,9 @@ type ProposalResponse interface {
 	Endorser() []byte
 	// Payload returns the payload the endorsement covers.
 	Payload() []byte
-	// EndorserSignature returns the endorser's signature.
+	// EndorserSignature returns the endorser's signature material. On Fabric it
+	// is the signature over Payload and Endorser; on Chaguar it is the serialized
+	// per-namespace endorsements.
 	EndorserSignature() []byte
 	// Results returns the serialized read-write set the endorser produced.
 	Results() []byte
@@ -59,8 +61,12 @@ type ProposalResponse interface {
 	ResponseMessage() string
 	// Bytes returns the serialized proposal response.
 	Bytes() ([]byte, error)
-	// VerifyEndorsement returns nil if the endorser's signature is valid, checked
-	// with the verifier provider gives for the endorser, and an error otherwise.
+	// VerifyEndorsement returns nil if the driver accepts the endorsement, with
+	// the signatures checked by the verifier provider gives for the endorser, and
+	// an error otherwise. A driver may reject a response whose signatures verify:
+	// Chaguar also requires an X.509 endorser, at least one namespace and exactly
+	// one endorsement per namespace, each naming the endorser's MSP. It does not
+	// check which transaction the response endorses.
 	VerifyEndorsement(provider VerifierProvider) error
 }
 
@@ -90,14 +96,17 @@ type MetadataService interface {
 	// Exists reports whether transient data is stored for txid. It also reports
 	// false when the store cannot be read.
 	Exists(ctx context.Context, txid string) bool
-	// StoreTransient stores transientMap as the transient data of txid.
+	// StoreTransient stores transientMap as the transient data of txid. If txid
+	// already has transient data, it keeps the stored data and returns nil.
 	StoreTransient(ctx context.Context, txid string, transientMap TransientMap) error
 	// LoadTransient returns the transient data stored for txid.
 	LoadTransient(ctx context.Context, txid string) (TransientMap, error)
 	// PutFieldMapping persists a hash-hiding field-mapping preimage keyed by
 	// (ns, key, valueDigest), where valueDigest = sha256(committed on-ledger value).
 	// Keying by the digest keeps overwrites/deletes unambiguous: a reader resolves
-	// the exact preimage for the value it actually observes on the ledger.
+	// the exact preimage for the value it actually observes on the ledger. If
+	// (ns, key, valueDigest) already has a mapping, it keeps the stored one and
+	// returns nil.
 	PutFieldMapping(ctx context.Context, ns, key string, valueDigest []byte, mapping TransientMap) error
 	// GetFieldMapping returns the field-mapping previously persisted for
 	// (ns, key, valueDigest). A missing mapping may be reported as an error, so
@@ -114,7 +123,10 @@ type EnvelopeService interface {
 	// store could not be read, so the answer is unknown: callers must not treat
 	// it as a missing envelope.
 	Exists(ctx context.Context, txid string) (bool, error)
-	// StoreEnvelope stores env, a serialized envelope, under txid.
+	// StoreEnvelope stores env, a serialized envelope, under txid. If txid
+	// already has an envelope, it keeps the stored one and returns nil for the
+	// same bytes and an error wrapping the storage driver's ErrConflict for
+	// different ones.
 	StoreEnvelope(ctx context.Context, txid string, env []byte) error
 	// LoadEnvelope returns the envelope stored under txid.
 	LoadEnvelope(ctx context.Context, txid string) ([]byte, error)
@@ -129,9 +141,14 @@ type EndorserTransactionService interface {
 	// Exists reports whether a transaction is stored under txid. It also reports
 	// false when the store cannot be read.
 	Exists(ctx context.Context, txid string) bool
-	// StoreTransaction stores raw, a serialized transaction, under txid.
+	// StoreTransaction stores raw, a serialized transaction, under txid. If txid
+	// already has a transaction, it keeps the stored one and returns nil when
+	// both endorse the same proposal with the same results, and an error wrapping
+	// the storage driver's ErrConflict otherwise.
 	StoreTransaction(ctx context.Context, txid string, raw []byte) error
-	// LoadTransaction returns the transaction stored under txid.
+	// LoadTransaction returns the transaction stored under txid. It may come
+	// back in another encoding than the one stored, which
+	// [TransactionManager.NewTransactionFromBytes] also reads.
 	LoadTransaction(ctx context.Context, txid string) ([]byte, error)
 }
 
@@ -183,10 +200,14 @@ type TransactionManager interface {
 	// NewTransaction creates a transaction with the factory of spec.TransactionType.
 	NewTransaction(ctx context.Context, spec TransactionSpec) (Transaction, error)
 	// NewTransactionFromBytes decodes a transaction serialized by
-	// [Transaction.Bytes], on channel.
+	// [Transaction.Bytes]. The transaction is bound to the channel raw names;
+	// channel must name a channel of this network but does not pick the
+	// result's channel.
 	NewTransactionFromBytes(ctx context.Context, channel string, raw []byte) (Transaction, error)
 	// NewTransactionFromEnvelopeBytes decodes the transaction in raw, a serialized
-	// envelope, on channel.
+	// envelope, as [Transaction.SetFromEnvelopeBytes] does. The transaction is
+	// bound to the envelope's channel; channel must name a channel of this
+	// network but does not pick the result's channel.
 	NewTransactionFromEnvelopeBytes(ctx context.Context, channel string, raw []byte) (Transaction, error)
 	// NewProcessedTransactionFromEnvelopePayload decodes the transaction in a
 	// serialized envelope payload, and returns it with its header type.
@@ -231,13 +252,17 @@ type Transaction interface {
 	// ChaincodeVersion returns the chaincode version the invocation spec states. It can be
 	// empty, see Chaincode.
 	ChaincodeVersion() string
-	// SetFromBytes sets the transaction to raw, a transaction serialized by Bytes.
-	// It fails if a proposal response does not endorse the transaction's signed
-	// proposal. It does not validate data received from another node.
+	// SetFromBytes sets the transaction to raw, a serialized transaction of this
+	// driver, and binds it to the channel raw names. It fails if a proposal
+	// response is not bound to the transaction's signed proposal, or if raw has
+	// proposal responses but no signed proposal. It verifies no signatures and
+	// does not validate data received from another node.
 	SetFromBytes(raw []byte) error
 	// SetFromEnvelopeBytes sets the transaction to the one in raw, a serialized
-	// envelope. It fails if the proposal hash in the endorsed payload differs from
-	// the envelope's proposal hash; it does not verify the endorsement signatures.
+	// Fabric endorser-transaction envelope; on Chaguar this excludes the envelope
+	// Envelope returns. It fails if the proposal hash in the endorsed payload
+	// differs from the envelope's proposal hash; it does not verify the
+	// endorsement signatures.
 	SetFromEnvelopeBytes(raw []byte) error
 	// Proposal returns the transaction's proposal.
 	Proposal() Proposal
@@ -260,7 +285,7 @@ type Transaction interface {
 	// order.
 	GetRWSet(ctx context.Context) (RWSet, error)
 	// Bytes returns the serialized transaction, transient data included, which
-	// SetFromBytes reads.
+	// [TransactionManager.NewTransactionFromBytes] reads.
 	Bytes() ([]byte, error)
 	// Endorse is EndorseWithIdentity with the transaction's creator.
 	Endorse(ctx context.Context) error
@@ -300,8 +325,9 @@ type SignedProposal interface {
 	ProposalBytes() []byte
 	// Signature returns the signature over ProposalBytes.
 	Signature() []byte
-	// ProposalHash returns the hash of the proposal, which the payload of each
-	// endorsement carries.
+	// ProposalHash returns the Fabric proposal hash, which covers the proposal
+	// without its transient data. Fabric endorsements carry it in their payload;
+	// Chaguar endorsements do not.
 	ProposalHash() []byte
 	// ChaincodeName returns the name of the chaincode the proposal invokes.
 	ChaincodeName() string

@@ -17,7 +17,8 @@ type addOutputOptions struct {
 type AddOutputOption func(*addOutputOptions) error
 
 // WithContract records contract as the name of the contract governing the output,
-// under the "contract" key of the output's state metadata.
+// under the "contract" key of the output's state metadata. On Chaguar, which
+// commits no state metadata, the option has no effect.
 func WithContract(contract string) AddOutputOption {
 	return func(o *addOutputOptions) error {
 		o.contract = contract
@@ -47,6 +48,7 @@ func WithHashHiding() AddOutputOption {
 // policy already stored there.
 //
 // The state must implement [Ownable]; for any other state the option has no effect.
+// On Chaguar, which commits no state metadata, it has no effect either.
 func WithStateBasedEndorsement() AddOutputOption {
 	return func(o *addOutputOptions) error {
 		o.sbe = true
@@ -63,9 +65,10 @@ type addInputOptions struct {
 type AddInputOption func(*addInputOptions) error
 
 // WithCertification certifies the input, so the other parties can check that the value
-// read is the committed one. The certification is produced before the call returns, by
-// the [Certifier] registered as a service or by the default chaincode certifier if there is none,
-// and a failure to produce it fails the call.
+// read is the committed one. The certification is produced before the call returns, and a
+// failure to produce it fails the call. On a Fabric network the chaincode certifier produces
+// it; on another driver the [Certifier] registered as a service does, or the chaincode
+// certifier if none is registered.
 func WithCertification() AddInputOption {
 	return func(o *addInputOptions) error {
 		o.certification = true

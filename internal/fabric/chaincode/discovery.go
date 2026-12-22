@@ -54,7 +54,8 @@ func NewDiscovery(chaincode *Chaincode) *Discovery {
 
 // Call returns the discovered peers, or the endorsers unless WithForQuery was set. A query
 // sent to the discovery peer ends when ctx does, or when the channel's discovery timeout
-// expires, whichever is first; a cached response is returned without a query.
+// expires, whichever is first; a cached response is returned without a query. Checking
+// the peers may then wait up to another discovery timeout for the channel configuration.
 func (d *Discovery) Call(ctx context.Context) ([]driver.DiscoveredPeer, error) {
 	if d.QueryForPeers {
 		return d.GetPeers(ctx)

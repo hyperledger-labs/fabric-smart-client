@@ -29,8 +29,10 @@ type ChannelConfig interface {
 	// CommitterPollingTimeout returns how often the committer rechecks the vault
 	// while it waits for a transaction's finality event.
 	CommitterPollingTimeout() time.Duration
-	// CommitterFinalityNumRetries returns how many times the committer checks a
-	// transaction's status before it waits for the transaction's finality event.
+	// CommitterFinalityNumRetries returns how many times the committer checks the
+	// status of a transaction the vault holds as Busy before it waits for the
+	// transaction's finality event. For a transaction the vault does not know,
+	// the committer asks a peer instead.
 	CommitterFinalityNumRetries() int
 	// CommitterFinalityUnknownTXTimeout returns how long the committer waits
 	// between those status checks.

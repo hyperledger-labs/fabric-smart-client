@@ -219,8 +219,9 @@ func endorsedBy(responses []*fabric.ProposalResponse, providers []driver.Verifie
 	return err
 }
 
-// GetSignatureOf returns the endorser signature of the first proposal response party endorsed,
-// or nil, with a nil error, if party endorsed none.
+// GetSignatureOf returns the endorser signature material of the first proposal response
+// party endorsed, as [driver.ProposalResponse.EndorserSignature] describes, or nil, with a
+// nil error, if party endorsed none.
 func (t *Transaction) GetSignatureOf(party view.Identity) ([]byte, error) {
 	responses, err := t.Transaction.ProposalResponses()
 	if err != nil {

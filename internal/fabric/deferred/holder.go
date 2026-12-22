@@ -83,8 +83,8 @@ func NewHolder[T any](subject string) *Holder[T] {
 //   - driver.ErrNotInitialized, if no update has been attempted. The value is still on its
 //     way and a caller that can tolerate the race may test for this with
 //     errors.Is and retry.
-//   - driver.ErrConfigRejected, if every update so far was refused. The error that refused
-//     the most recent one is wrapped, and retrying will not clear it until a
+//   - driver.ErrConfigRejected, if every update so far was refused. The error text names
+//     the reason the most recent one was refused, and retrying will not clear it until a
 //     later update is accepted.
 //
 // Once an update has been accepted Get answers from the held value and returns

@@ -53,7 +53,7 @@ type RWSet interface {
 	GetState(ctx context.Context, namespace vstore.Namespace, key vstore.PKey, opts ...GetStateOpt) (vstore.RawValue, error)
 
 	// GetDirectState returns the committed value of the key, ignoring the reads and writes of
-	// this RWSet.
+	// this RWSet. On Fabric, an RWSet from InspectRWSet has no ledger and returns an error.
 	GetDirectState(ctx context.Context, namespace vstore.Namespace, key vstore.PKey) (vstore.RawValue, error)
 
 	// DeleteState deletes the given namespace and key.
@@ -61,7 +61,8 @@ type RWSet interface {
 
 	// GetStateMetadata returns the metadata of key in namespace, read from where the
 	// single [GetStateOpt] in opts says, or nil if there is none. Options work as
-	// for GetState.
+	// for GetState. On Chaguar the committed metadata is the field mapping this
+	// node stored for the committed value, and reading it records no read.
 	GetStateMetadata(ctx context.Context, namespace vstore.Namespace, key vstore.PKey, opts ...GetStateOpt) (vstore.Metadata, error)
 
 	// SetStateMetadata sets the metadata associated with an existing key-tuple <namespace, key>.
@@ -97,13 +98,15 @@ type RWSet interface {
 	Namespaces() []vstore.Namespace
 
 	// Bytes returns the serialized rwset, which [Vault.NewRWSetFromBytes] reads.
+	// On Fabric, an RWSet from InspectRWSet returns an error.
 	Bytes() ([]byte, error)
 
 	// Done releases what this RWSet holds. Call it when finished with the RWSet.
 	Done()
 
-	// Equals returns nil if rws, an RWSet of the same driver, has the same reads and
-	// writes as this one in the namespaces nss, or in all namespaces if nss is empty.
+	// Equals returns nil if rws, an RWSet of the same driver, has the same reads,
+	// writes and metadata writes as this one in the namespaces nss, or in all
+	// namespaces if nss is empty. On Chaguar the namespace versions must match too.
 	// Otherwise it returns an error that says what differs.
 	Equals(rws any, nss ...vstore.Namespace) error
 }

@@ -117,8 +117,8 @@ func (v *EndorseView) WithEndorsersByMSPIDs(mspIDs ...string) *EndorseView {
 	return v
 }
 
-// WithEndorsersFromMyOrg restricts the endorsing peers to those of the node's
-// organization.
+// WithEndorsersFromMyOrg restricts the endorsing peers to those of the signer's
+// MSP, unless WithEndorsersByMSPIDs names the MSPs.
 func (v *EndorseView) WithEndorsersFromMyOrg() *EndorseView {
 	v.invokeCall.EndorsersFromMyOrg = true
 	return v

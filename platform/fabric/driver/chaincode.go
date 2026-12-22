@@ -115,8 +115,12 @@ type DiscoveredPeer struct {
 //
 // Implemented by FSC only; methods may be added in minor releases.
 type ChaincodeDiscover interface {
-	// Call invokes the discovery service and returns the discovered peers. The query ends
-	// when ctx does, or when the channel's discovery timeout expires, whichever is first.
+	// Call invokes the discovery service and returns the discovered endorsers. It drops
+	// peers the channel's membership does not recognize, which can leave a set that no
+	// longer satisfies the chaincode's endorsement policy; with WithImplicitCollections, an
+	// organization left without peers is an error. It ends when ctx does;
+	// otherwise the query and the wait for the channel configuration are each bounded
+	// by the channel's discovery timeout.
 	Call(ctx context.Context) ([]DiscoveredPeer, error)
 	// WithFilterByMSPIDs restricts the discovered peers to those of the given MSPs.
 	WithFilterByMSPIDs(mspIDs ...string) ChaincodeDiscover

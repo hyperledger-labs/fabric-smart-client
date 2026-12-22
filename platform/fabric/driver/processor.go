@@ -22,7 +22,10 @@ type ProcessTransaction interface {
 	ID() string
 	// FunctionAndParameters returns the chaincode function and its arguments as strings.
 	// For a transaction read from a committed block both can be empty: Fabric's committer
-	// does not require the invocation spec to name a function.
+	// does not require the invocation spec to name a function. On Chaguar such a
+	// transaction carries no function: it reports "init" if the transaction reads a
+	// key containing "initialized", and an empty function otherwise, never with
+	// parameters.
 	FunctionAndParameters() (string, []string)
 }
 

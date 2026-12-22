@@ -262,8 +262,8 @@ func (t *Transaction) SetFromBytes(raw []byte) error {
 }
 
 // SetFromEnvelopeBytes populates the transaction from a marshalled endorser transaction envelope.
-// It fails if the endorsements do not sign the envelope's proposal, so the function and
-// arguments read from the envelope are covered by its endorsements. The function,
+// It fails if the proposal hash in the endorsed payload differs from the envelope's proposal
+// hash; it does not verify the endorsement signatures. The function,
 // parameters and chaincode are empty if the envelope's invocation spec does not name
 // them, which Fabric does not require.
 func (t *Transaction) SetFromEnvelopeBytes(raw []byte) error {
