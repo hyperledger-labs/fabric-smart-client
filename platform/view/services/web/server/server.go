@@ -46,9 +46,11 @@ type Server struct {
 	httpServer *http.Server
 	mux        *http.ServeMux
 	addr       string
-	// certs serves the listener's TLS certificate; nil without TLS. It is built by
-	// NewServer so the certificate's expiry can be reported before Start.
+	// certs serves the listener's TLS certificate; nil without TLS or when certsErr is set.
+	// It is built by NewServer so the certificate's expiry can be reported before Start.
 	certs *certreload.Reloader
+	// certsErr is why certs could not be built with TLS on; Start returns it.
+	certsErr error
 
 	// cancelRequests cancels the base context every request context derives from.
 	cancelRequests context.CancelFunc
@@ -64,15 +66,14 @@ type Server struct {
 	handlers sync.WaitGroup
 }
 
-// NewServer returns a listener for o; it binds nothing until Start. A TLS keypair that does
-// not parse is reported by Start.
+// NewServer returns a listener for o; it binds nothing until Start. A TLS keypair that is
+// missing or does not parse is reported by Start.
 func NewServer(o Options) *Server {
 	server := &Server{
 		options: o,
 	}
 	if o.TLS.UseTLS {
-		// On error certs stays nil and listen reports the same error from TLSConfig.
-		server.certs, _ = certreload.New(o.TLS.Certificate, o.TLS.Key, o.TLS.CertFile, o.TLS.KeyFile, o.TLS.ReloadInterval)
+		server.certs, server.certsErr = certreload.New(o.TLS.Certificate, o.TLS.Key, o.TLS.CertFile, o.TLS.KeyFile, o.TLS.ReloadInterval)
 	}
 
 	server.initializeServer()
@@ -81,7 +82,7 @@ func NewServer(o Options) *Server {
 }
 
 // ReportCertExpiry sets g to the expiry of the served TLS certificate in Unix seconds, now and
-// after every reload. It does nothing without TLS.
+// after every reload. It does nothing without TLS or a usable keypair.
 func (s *Server) ReportCertExpiry(g metrics.Gauge) {
 	if s.certs != nil {
 		s.certs.ReportExpiry(g)
@@ -250,6 +251,9 @@ func (s *Server) Addr() string {
 
 func (s *Server) listen() (net.Listener, error) {
 	// TLS first, so an invalid configuration does not leave the address bound.
+	if s.certsErr != nil {
+		return nil, s.certsErr
+	}
 	tlsConfig, err := s.options.TLS.TLSConfig()
 	if err != nil {
 		return nil, err
@@ -260,13 +264,11 @@ func (s *Server) listen() (net.Listener, error) {
 	}
 	if tlsConfig != nil {
 		logger.Infof("TLS enabled")
-		if s.certs != nil {
-			// Served through GetCertificate so a reloaded certificate takes effect.
-			// Certificates must stay empty: crypto/tls prefers Certificates[0] to
-			// GetCertificate when the client sends no SNI.
-			tlsConfig.Certificates = nil
-			tlsConfig.GetCertificate = s.certs.GetCertificate
-		}
+		// Served through GetCertificate so a reloaded certificate takes effect.
+		// Certificates must stay empty: crypto/tls prefers Certificates[0] to
+		// GetCertificate when the client sends no SNI.
+		tlsConfig.Certificates = nil
+		tlsConfig.GetCertificate = s.certs.GetCertificate
 		listener = tls.NewListener(listener, tlsConfig)
 	} else {
 		logger.Infof("TLS disabled")
