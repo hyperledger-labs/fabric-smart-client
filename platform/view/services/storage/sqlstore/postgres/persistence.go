@@ -9,6 +9,7 @@ package postgres
 import (
 	"context"
 	"database/sql"
+	"io/fs"
 	"time"
 
 	"github.com/XSAM/otelsql"
@@ -57,9 +58,13 @@ func key(o Opts) string { return o.DataSource }
 // ping, so a node that starts together with its database does not fail. It retries with
 // jittered exponential backoff for opts.StartupConnectTimeout (DefaultStartupConnectTimeout
 // if zero or negative), logs each failed attempt, and then returns an error. Logs and the error
-// identify the database by its data-source label, never by the DSN. ReadDB and WriteDB share
-// the same pool.
+// identify the database by its data-source label, never by the DSN. A data source that does
+// not parse, or names a file that cannot be read, fails at once. ReadDB and WriteDB share the
+// same pool.
 func Open(ctx context.Context, opts Opts) (*sqlstore.RWDB, error) {
+	if _, err := parseDataSource(opts.DataSource); err != nil {
+		return nil, parseFailure("can't parse the postgres data source", err)
+	}
 	db, err := sqlOpen(opts.DataSource)
 	if err != nil {
 		return nil, errors.Wrapf(err, "can't open %s database", driverName)
@@ -85,6 +90,17 @@ func Open(ctx context.Context, opts Opts) (*sqlstore.RWDB, error) {
 		ReadDB:  db,
 		WriteDB: db,
 	}, nil
+}
+
+// parseFailure returns msg as the error of a failed pgx parse, wrapping only the file error
+// when the data source names a file pgx cannot read. The pgx error itself quotes the data
+// source: its host and user, and its password unless pgx manages to remove it.
+func parseFailure(msg string, err error) error {
+	var pathErr *fs.PathError
+	if errors.As(err, &pathErr) {
+		return errors.Wrap(pathErr, msg)
+	}
+	return errors.New(msg)
 }
 
 // pingAttemptTimeout bounds a single ping, so a dial to a host that drops packets fails

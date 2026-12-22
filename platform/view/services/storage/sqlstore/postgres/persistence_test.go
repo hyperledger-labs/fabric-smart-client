@@ -8,7 +8,9 @@ package postgres
 
 import (
 	"context"
+	"io/fs"
 	"net"
+	"path/filepath"
 	"strconv"
 	"testing"
 	"time"
@@ -45,6 +47,47 @@ func TestOpen_FailsAfterTimeout(t *testing.T) {
 	assert.Contains(t, err.Error(), dataSourceLabel(dsn))
 	assert.NotContains(t, err.Error(), "secret")
 	assert.NotContains(t, err.Error(), dsn)
+}
+
+// A data source that does not parse fails Open at once, with an error that
+// carries no part of the data source.
+func TestOpen_MalformedDataSource(t *testing.T) {
+	t.Parallel()
+	for name, dsn := range map[string]string{
+		"syntax": "host=db.internal user=alice password='s3cret dbname=db",
+		// pgx validates this key, pgconn passes it on as a runtime parameter.
+		"pgx setting": "host=db.internal user=alice password=s3cret dbname=db default_query_exec_mode=bogus",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			start := time.Now()
+			_, err := Open(t.Context(), Opts{DataSource: dsn, StartupConnectTimeout: 5 * time.Second})
+
+			require.Error(t, err)
+			assert.Less(t, time.Since(start), time.Second, "a parse error must not be retried")
+			for _, part := range []string{"db.internal", "alice", "s3cret"} {
+				assert.NotContains(t, err.Error(), part)
+			}
+		})
+	}
+}
+
+// A data source that names a file pgx cannot read fails Open at once, with an
+// error that names the file and no other part of the data source.
+func TestOpen_UnreadableFileInDataSource(t *testing.T) {
+	t.Parallel()
+	ca := filepath.Join(t.TempDir(), "missing-ca.pem")
+	dsn := "host=db.internal user=alice password=s3cret sslmode=verify-full sslrootcert=" + ca
+
+	start := time.Now()
+	_, err := Open(t.Context(), Opts{DataSource: dsn, StartupConnectTimeout: 5 * time.Second})
+
+	require.ErrorIs(t, err, fs.ErrNotExist)
+	assert.Less(t, time.Since(start), time.Second, "a parse error must not be retried")
+	assert.Contains(t, err.Error(), ca)
+	for _, part := range []string{"db.internal", "alice", "s3cret"} {
+		assert.NotContains(t, err.Error(), part)
+	}
 }
 
 // A cancelled context fails the store constructor at once, instead of retrying

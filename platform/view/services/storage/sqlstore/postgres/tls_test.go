@@ -505,6 +505,19 @@ func TestRegisterTLSConnectionMemoized(t *testing.T) {
 	assert.Equal(t, dataSource, name5)
 }
 
+// A data source that does not parse fails the registration with an error that
+// carries no part of the data source.
+func TestRegisterTLSConnectionMalformedDataSource(t *testing.T) {
+	t.Parallel()
+
+	_, err := RegisterTLSConnection("host=db.internal user=alice password='s3cret dbname=db", TLSConfig{Enabled: true, SSLMode: "require"})
+
+	require.Error(t, err)
+	for _, part := range []string{"db.internal", "alice", "s3cret"} {
+		assert.NotContains(t, err.Error(), part)
+	}
+}
+
 func TestConfigReaderTLS(t *testing.T) { //nolint:paralleltest
 	tempDir := t.TempDir()
 	certPath, _ := generateSelfSignedCert(t, tempDir)

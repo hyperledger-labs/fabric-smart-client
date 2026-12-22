@@ -1621,4 +1621,7 @@ Any other SQLSTATE, including one the server returns while connecting such as
 unless another host of a multi-host `dataSource` reported a code that maps to
 `ErrConnectionLost`. The committer does not retry it and degrades the channel.
 At startup the node instead retries every failed ping for
-`startupConnectTimeout`, then fails.
+`startupConnectTimeout`, then fails. A `dataSource` that does not parse, or
+names a file the node cannot read (such as `sslrootcert`), fails at once. The
+error does not quote the `dataSource`; it names only a file that cannot be
+read.

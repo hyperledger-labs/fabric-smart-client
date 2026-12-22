@@ -58,7 +58,7 @@ type TLSConfig struct {
 func createTLSConnConfig(dataSource string, tlsCfg TLSConfig) (*pgx.ConnConfig, error) {
 	connConfig, err := pgx.ParseConfig(dataSource)
 	if err != nil {
-		return nil, errors.Wrap(err, "failed to parse database datasource")
+		return nil, parseFailure("failed to parse database datasource", err)
 	}
 
 	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12}
