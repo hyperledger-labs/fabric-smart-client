@@ -44,6 +44,7 @@ type Options struct {
 	// Metrics selects the metrics backend.
 	Metrics MetricsOptions
 	// Version is the value Start gives the version label of the FSC version gauge.
+	// NewOptionsFromConfig sets it to the FSC module version that `node version` reports.
 	Version string
 	// Logger is the logger the view SDK passes, through [NewLogger], to NewOperationSystem;
 	// nil means the default logger. NewOperationSystem does not read this field.
