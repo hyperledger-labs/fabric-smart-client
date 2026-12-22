@@ -12,6 +12,11 @@ SPDX-License-Identifier: Apache-2.0
 // reordered or removed unnoticed. Steps beyond the file are new: CheckSteps
 // fails and asks to append them by running the test with FSC_UPDATE_STEPS=1,
 // which never rewrites an existing line.
+//
+// The fixture helpers ReadFixture, FixtureVersions, DumpPostgres and RestorePostgres
+// let a store keep and reopen the databases of its past releases, as FSC's fixture
+// tests do. The Postgres dump records tables, constraints, indexes, the functions and
+// triggers the tables' triggers run, and the rows, in the JSON format of FSC's fixtures.
 package migratetest
 
 import (

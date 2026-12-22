@@ -7,17 +7,11 @@ SPDX-License-Identifier: Apache-2.0
 package schema_test
 
 import (
-	"bufio"
 	"context"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"regexp"
-	"sort"
-	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -36,41 +30,23 @@ import (
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate/migratetest"
 	vpostgres "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres/postgrestest"
 	vsqlite "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
 )
 
-// releaseDirRe matches the name of a release's fixture directory under testdata.
-var releaseDirRe = regexp.MustCompile(`^v\d+\.\d+\.\d+$`)
-
-// fixtureVersions returns the releases with a fixture directory in dir: the releases
-// whose databases HEAD must open and migrate. testdata/README.md describes how they are
-// generated.
-func fixtureVersions(t *testing.T, dir string) []string {
-	t.Helper()
-	entries, err := os.ReadDir(dir)
-	require.NoError(t, err)
-	var versions []string
-	for _, e := range entries {
-		if e.IsDir() && releaseDirRe.MatchString(e.Name()) {
-			versions = append(versions, e.Name())
-		}
-	}
-	return versions
-}
-
 func TestFixtureVersionsFromTestdata(t *testing.T) {
 	t.Parallel()
-	require.Subset(t, fixtureVersions(t, "testdata"), []string{"v0.26.0", "v0.27.0", "v0.28.0"})
+	require.Subset(t, migratetest.FixtureVersions(t, "testdata"), []string{"v0.26.0", "v0.27.0", "v0.28.0"})
 
 	dir := t.TempDir()
 	for _, d := range []string{"v0.27.0", "v0.100.0", "v9.9.9", "steps", "v1.0"} {
 		require.NoError(t, os.Mkdir(filepath.Join(dir, d), 0o750))
 	}
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "v1.0.0"), nil, 0o600))
-	require.ElementsMatch(t, []string{"v0.27.0", "v0.100.0", "v9.9.9"}, fixtureVersions(t, dir))
+	require.ElementsMatch(t, []string{"v0.27.0", "v0.100.0", "v9.9.9"}, migratetest.FixtureVersions(t, dir))
 }
 
 // fixtureDirEnv names an extra fixture directory, written by testdata/generate.sh
@@ -85,7 +61,7 @@ const fixtureDirEnv = "FSC_FIXTURE_DIR"
 func fixtureDirs(t *testing.T) map[string]string {
 	t.Helper()
 	dirs := map[string]string{}
-	for _, v := range fixtureVersions(t, "testdata") {
+	for _, v := range migratetest.FixtureVersions(t, "testdata") {
 		dirs[v] = filepath.Join("testdata", v)
 	}
 	if dir := os.Getenv(fixtureDirEnv); dir != "" {
@@ -96,26 +72,6 @@ func fixtureDirs(t *testing.T) map[string]string {
 
 // vaultKeys are the keys testdata/generate.go writes to the vault.
 var vaultKeys = []vstore.PKey{"plain", "\x00Token\x00alice\x00", "end" + string(utf8.MaxRune)}
-
-// readFixture returns the content of file in the fixture directory dir, after
-// checking it against the directory's SHA256SUMS.
-func readFixture(t *testing.T, dir, file string) []byte {
-	t.Helper()
-	sums, err := os.Open(filepath.Join(dir, "SHA256SUMS"))
-	require.NoError(t, err)
-	defer func() { _ = sums.Close() }()
-	want := map[string]string{}
-	for s := bufio.NewScanner(sums); s.Scan(); {
-		sum, name, ok := strings.Cut(s.Text(), "  ")
-		require.True(t, ok, "malformed SHA256SUMS line [%s]", s.Text())
-		want[name] = sum
-	}
-	raw, err := os.ReadFile(filepath.Join(dir, file))
-	require.NoError(t, err)
-	got := sha256.Sum256(raw)
-	require.Equal(t, want[file], hex.EncodeToString(got[:]), "%s/%s does not match SHA256SUMS; regenerate it with testdata/generate.sh", dir, file)
-	return raw
-}
 
 // fixtureStores is one store of every FSC store type, opened at HEAD.
 type fixtureStores struct {
@@ -218,7 +174,7 @@ func TestFixturesSQLite(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			path := filepath.Join(t.TempDir(), "fsc.sqlite")
-			require.NoError(t, os.WriteFile(path, readFixture(t, dir, "fsc.sqlite"), 0o600))
+			require.NoError(t, os.WriteFile(path, migratetest.ReadFixture(t, dir, "fsc.sqlite"), 0o600))
 
 			db, err := sql.Open("sqlite", "file:"+path)
 			require.NoError(t, err)
@@ -255,100 +211,6 @@ func TestFixturesSQLite(t *testing.T) {
 	}
 }
 
-// pgTable mirrors the layout and rows testdata/generate.go records per table.
-type pgTable struct {
-	Columns []struct {
-		Name    string  `json:"name"`
-		Type    string  `json:"type"`
-		NotNull bool    `json:"notNull"`
-		Default *string `json:"default"`
-	} `json:"columns"`
-	Constraints []string    `json:"constraints"`
-	Indexes     []string    `json:"indexes"`
-	Rows        [][]*string `json:"rows"`
-}
-
-// restorePostgres creates the tables of fixture in db with their columns,
-// constraints and indexes, and inserts their rows.
-func restorePostgres(t *testing.T, db *sql.DB, fixture map[string]*pgTable) {
-	t.Helper()
-	ctx := t.Context()
-	names := make([]string, 0, len(fixture))
-	for name := range fixture {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	for _, name := range names {
-		table := fixture[name]
-		defs := make([]string, 0, len(table.Columns)+len(table.Constraints))
-		for _, c := range table.Columns {
-			def := c.Name + " " + c.Type
-			if seq, ok := sequenceOf(c.Default); ok {
-				_, err := db.ExecContext(ctx, "CREATE SEQUENCE "+seq)
-				require.NoError(t, err, seq)
-			}
-			if c.Default != nil {
-				def += " DEFAULT " + *c.Default
-			}
-			if c.NotNull {
-				def += " NOT NULL"
-			}
-			defs = append(defs, def)
-		}
-		defs = append(defs, table.Constraints...)
-		_, err := db.ExecContext(ctx, "CREATE TABLE "+name+" ("+strings.Join(defs, ", ")+")")
-		require.NoError(t, err, name)
-		for _, idx := range table.Indexes {
-			_, err := db.ExecContext(ctx, idx)
-			require.NoError(t, err, idx)
-		}
-		for _, row := range table.Rows {
-			cols := make([]string, len(row))
-			vals := make([]string, len(row))
-			args := make([]any, 0, len(row))
-			for i, v := range row {
-				c := table.Columns[i]
-				cols[i] = c.Name
-				if v == nil {
-					vals[i] = "NULL"
-					continue
-				}
-				args = append(args, *v)
-				p := "$" + strconv.Itoa(len(args))
-				if strings.HasPrefix(c.Type, "bytea") {
-					vals[i] = "decode(" + p + ", 'hex')"
-				} else {
-					vals[i] = "convert_from(decode(" + p + ", 'hex'), 'UTF8')::" + c.Type
-				}
-			}
-			_, err := db.ExecContext(ctx, "INSERT INTO "+name+" ("+strings.Join(cols, ", ")+") VALUES ("+strings.Join(vals, ", ")+")", args...) //nolint:gosec // names come from the checked fixture
-			require.NoError(t, err, name)
-		}
-	}
-	// SERIAL columns keep counting after the restored rows.
-	for _, name := range names {
-		for _, c := range fixture[name].Columns {
-			if c.Default != nil && strings.HasPrefix(*c.Default, "nextval(") {
-				_, err := db.ExecContext(ctx, "SELECT setval(pg_get_serial_sequence($1, $2), coalesce(max("+c.Name+"), 1)) FROM "+name, name, c.Name) //nolint:gosec // names come from the checked fixture
-				require.NoError(t, err)
-			}
-		}
-	}
-}
-
-// sequenceOf returns the sequence a nextval('seq'::regclass) default reads.
-func sequenceOf(def *string) (string, bool) {
-	if def == nil {
-		return "", false
-	}
-	seq, ok := strings.CutPrefix(*def, "nextval('")
-	if !ok {
-		return "", false
-	}
-	seq, _, ok = strings.Cut(seq, "'")
-	return seq, ok
-}
-
 // TestPostgresFixtures restores the Postgres database of every fixture directory (see
 // fixtureDirs) and opens it as an upgrade does: it runs the contract steps of the endorse-tx
 // store and the vault, opens and migrates every store, and reads back every row.
@@ -357,8 +219,8 @@ func TestPostgresFixtures(t *testing.T) {
 	for name, dir := range fixtureDirs(t) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			fixture := map[string]*pgTable{}
-			require.NoError(t, json.Unmarshal(readFixture(t, dir, "fsc.postgres.json"), &fixture))
+			fixture := migratetest.Dump{}
+			require.NoError(t, json.Unmarshal(migratetest.ReadFixture(t, dir, "fsc.postgres.json"), &fixture))
 
 			terminate, ds, err := postgrestest.StartPostgres(t.Context(), postgrestest.ConfigFromEnv(), nil)
 			require.NoError(t, err)
@@ -366,7 +228,7 @@ func TestPostgresFixtures(t *testing.T) {
 			dbp := vpostgres.NewDBProvider()
 			rw, err := dbp.Get(t.Context(), vpostgres.Opts{DataSource: ds})
 			require.NoError(t, err)
-			restorePostgres(t, rw.WriteDB, fixture)
+			migratetest.RestorePostgres(t, rw.WriteDB, fixture)
 
 			cp := vpostgres.NewConfigReader(storagetest.Persistences(vpostgres.Config{DataSource: ds}))
 			runContract(t, rw.WriteDB, migrate.Postgres,
