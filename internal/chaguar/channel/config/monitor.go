@@ -289,6 +289,13 @@ func extractConfigSequence(env *cb.Envelope) (uint64, error) {
 	return configEnvelope.GetConfig().GetSequence(), nil
 }
 
+// maxCatchUp is the number of configurations one catch-up may walk through.
+// The ledger height and the reported sequence both come from the committer, so
+// neither bounds the walk. A running node misses only the few updates committed
+// between two polls; one further behind loads the latest configuration when it
+// restarts.
+const maxCatchUp = 100
+
 // catchUp applies, oldest first, the configurations committed after
 // lastSequence up to sequence target, reading them from the ledger: every
 // block's last config index names the block holding the configuration in force
@@ -305,7 +312,10 @@ func (m *ChannelConfigMonitor) catchUp(target uint64) error {
 	var envs []*cb.Envelope
 	var seqs []int64
 	var prev uint64 // sequence of the config visited before, 0 before the first
-	for next > 0 {
+	for steps := 0; next > 0; steps++ {
+		if steps == maxCatchUp+1 {
+			return errors.Errorf("more than [%d] config updates to catch up on; restart the node to load the latest configuration", maxCatchUp)
+		}
 		blk, err := m.ledger.GetBlockByNumber(m.ctx, next-1)
 		if err != nil {
 			return err
@@ -331,10 +341,7 @@ func (m *ChannelConfigMonitor) catchUp(target uint64) error {
 		if err != nil {
 			return errors.Wrapf(err, "failed to get config sequence of block [%d]", idx)
 		}
-		// A real chain drops by exactly one per config. Requiring it bounds the
-		// walk by the first sequence seen rather than by the reported height.
-		// ponytail: a committer that fabricates a long consistent chain still
-		// costs one walk step per sequence; cap the steps if that ever matters.
+		// A real chain drops by exactly one per config.
 		if prev != 0 && seq+1 != prev {
 			return errors.Errorf("config block [%d] has sequence [%d], expected [%d]", idx, seq, prev-1)
 		}

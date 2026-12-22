@@ -165,6 +165,23 @@ func TestMonitorRejectsALedgerThatLies(t *testing.T) {
 	}
 }
 
+// TestMonitorRejectsALastConfigAtTheHeight covers a block naming the block at
+// the reported height as its last config. The ledger serves that block anyway,
+// and a walk that followed it would read it again and again. The block is
+// refused before it is read: every attempt reads the height and one block.
+func TestMonitorRejectsALastConfigAtTheHeight(t *testing.T) {
+	t.Parallel()
+	ledger := ledgerOf(block(0, configEnvelope(0)), block(2, nil), block(2, configEnvelope(2)))
+	ledger.HeightReturns(2, nil)
+	applied, _ := startMonitor(t, ledger, 2)
+
+	require.Eventually(t, func() bool { return ledger.HeightCallCount() >= 3 }, 2*time.Second, 10*time.Millisecond)
+	// Blocks first: an attempt reads the height before its block.
+	blocks := ledger.GetBlockByNumberCallCount()
+	require.LessOrEqual(t, blocks, ledger.HeightCallCount())
+	require.Equal(t, []uint64{0}, applied())
+}
+
 // TestMonitorCatchesUpWithALedgerAhead covers a ledger that already holds a
 // config the query service does not report yet: the monitor stops at the
 // reported one, so it does not apply that config a second time later.
@@ -182,4 +199,35 @@ func TestMonitorCatchesUpWithALedgerAhead(t *testing.T) {
 	require.Eventually(t, func() bool { return len(applied()) >= 3 }, 2*time.Second, 10*time.Millisecond)
 	morePolls()
 	require.Equal(t, []uint64{0, 1, 2}, applied())
+}
+
+// chainOf is a ledger holding configs 0 to n, each in a block of its own.
+func chainOf(n uint64) *mock.Ledger {
+	blocks := make([]*cb.Block, 0, n+1)
+	for seq := range n + 1 {
+		blocks = append(blocks, block(seq, configEnvelope(seq)))
+	}
+	return ledgerOf(blocks...)
+}
+
+// TestMonitorCatchUpIsCapped covers a committer reporting more missing configs
+// than the cap. The height and the reported sequence both come from the
+// committer, so only the cap bounds what one catch-up reads and holds; a node
+// that is that far behind loads the latest configuration when it restarts.
+func TestMonitorCatchUpIsCapped(t *testing.T) {
+	t.Parallel()
+	t.Run("at the cap", func(t *testing.T) {
+		t.Parallel()
+		applied, _ := startMonitor(t, chainOf(channelconfig.MaxCatchUp), channelconfig.MaxCatchUp)
+
+		require.Eventually(t, func() bool { return len(applied()) == channelconfig.MaxCatchUp+1 }, 2*time.Second, 10*time.Millisecond)
+	})
+	t.Run("past the cap", func(t *testing.T) {
+		t.Parallel()
+		ledger := chainOf(channelconfig.MaxCatchUp + 1)
+		applied, _ := startMonitor(t, ledger, channelconfig.MaxCatchUp+1)
+
+		require.Eventually(t, func() bool { return ledger.HeightCallCount() >= 3 }, 2*time.Second, 10*time.Millisecond)
+		require.Equal(t, []uint64{0}, applied())
+	})
 }

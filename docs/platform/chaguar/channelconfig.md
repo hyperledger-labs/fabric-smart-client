@@ -44,7 +44,9 @@ follows these records back from the newest block and applies the configurations
 it finds, oldest first. If the blocks do not yet reach the configuration the
 query service reported, the monitor applies the ones it found and the check
 fails, to be retried like any other. Configurations newer than the one the query
-service reported are left for the check that sees them reported.
+service reported are left for the check that sees them reported. One check
+reads at most 100 missed configurations; a node further behind than that
+reports an error and loads the latest configuration when it restarts.
 
 A check that fails (query service unavailable, an empty configuration
 transaction, a failed membership or ordering update) is retried with exponential

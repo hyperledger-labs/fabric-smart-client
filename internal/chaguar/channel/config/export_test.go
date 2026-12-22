@@ -21,3 +21,6 @@ func RecordLogs(t *testing.T) *loggingtest.Recorder {
 	t.Cleanup(func() { logger = old })
 	return r
 }
+
+// MaxCatchUp is the number of configurations one catch-up may walk through.
+const MaxCatchUp = maxCatchUp
