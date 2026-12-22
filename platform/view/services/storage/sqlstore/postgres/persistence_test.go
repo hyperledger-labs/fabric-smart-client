@@ -8,7 +8,10 @@ package postgres
 
 import (
 	"context"
+	"io/fs"
 	"net"
+	"os"
+	"path/filepath"
 	"strconv"
 	"testing"
 	"time"
@@ -45,6 +48,75 @@ func TestOpen_FailsAfterTimeout(t *testing.T) {
 	assert.Contains(t, err.Error(), dataSourceLabel(dsn))
 	assert.NotContains(t, err.Error(), "secret")
 	assert.NotContains(t, err.Error(), dsn)
+}
+
+// A data source that does not parse fails Open at once, with an error that
+// gives the pgx reason and carries no part of the data source.
+func TestOpen_MalformedDataSource(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct{ dsn, reason string }{
+		"syntax": {"host=db.internal user=alice password='s3cret dbname=db", "failed to parse as keyword/value"},
+		// The wrapped url.Error quotes the URL.
+		"url":  {"postgres://alice:s3cret@db.internal:5432/db?%zz", "failed to parse as URL"},
+		"port": {"host=db.internal user=alice password=s3cret port=abc", "invalid port"},
+		// pgx validates this key, pgconn passes it on as a runtime parameter.
+		"pgx setting": {"host=db.internal user=alice password=s3cret default_query_exec_mode=bogus", "invalid default_query_exec_mode"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			start := time.Now()
+			_, err := Open(t.Context(), Opts{DataSource: tc.dsn, StartupConnectTimeout: 5 * time.Second})
+
+			require.Error(t, err)
+			assert.Less(t, time.Since(start), time.Second, "a parse error must not be retried")
+			assert.Equal(t, "can't parse the postgres data source: "+tc.reason, err.Error())
+		})
+	}
+}
+
+// A file the data source names that cannot be read is retried for the startup
+// timeout, and the error names the file and no other part of the data source.
+func TestOpen_UnreadableFileInDataSource(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	cert, key := generateSelfSignedCert(t, dir)
+	missing := filepath.Join(dir, "missing.pem")
+	base := "host=db.internal user=alice password=s3cret sslmode=verify-full "
+	for name, dsn := range map[string]string{
+		"sslrootcert": base + "sslrootcert=" + missing,
+		"sslcert":     base + "sslcert=" + missing + " sslkey=" + key,
+		"sslkey":      base + "sslcert=" + cert + " sslkey=" + missing,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			start := time.Now()
+			_, err := Open(t.Context(), Opts{DataSource: dsn, StartupConnectTimeout: 500 * time.Millisecond})
+
+			require.ErrorIs(t, err, fs.ErrNotExist)
+			assert.GreaterOrEqual(t, time.Since(start), 500*time.Millisecond, "a missing file must be retried")
+			assert.Contains(t, err.Error(), missing)
+			for _, part := range []string{"db.internal", "alice", "s3cret"} {
+				assert.NotContains(t, err.Error(), part)
+			}
+		})
+	}
+}
+
+// A file the data source names that appears during the startup timeout lets
+// Open go on to ping the database.
+func TestOpen_FileAppearsDuringStartup(t *testing.T) {
+	t.Parallel()
+	ca, _ := generateSelfSignedCert(t, t.TempDir())
+	pem, err := os.ReadFile(ca)
+	require.NoError(t, err)
+	late := filepath.Join(t.TempDir(), "ca.pem")
+	dsn := "host=127.0.0.1 port=" + freePort(t) + " sslmode=verify-full sslrootcert=" + late
+	time.AfterFunc(300*time.Millisecond, func() { _ = os.WriteFile(late, pem, 0o600) })
+
+	_, err = Open(t.Context(), Opts{DataSource: dsn, StartupConnectTimeout: 3 * time.Second})
+
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	assert.NotErrorIs(t, err, fs.ErrNotExist, "Open must ping once the file exists")
 }
 
 // A cancelled context fails the store constructor at once, instead of retrying

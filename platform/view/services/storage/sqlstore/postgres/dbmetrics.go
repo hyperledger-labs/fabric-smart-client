@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
@@ -34,12 +35,17 @@ func dataSourceLabel(dataSource string) string {
 	return net.JoinHostPort(cfg.Host, strconv.Itoa(int(cfg.Port))) + "/" + cfg.Database
 }
 
-// parseDataSource parses a DSN, or the one behind a name RegisterTLSConnection returned.
+// parseDataSource parses a DSN, or the one behind a name RegisterTLSConnection returned,
+// with the parser the stdlib driver connects with.
 func parseDataSource(dataSource string) (*pgconn.Config, error) {
 	if dsn, ok := registeredDataSource(dataSource); ok {
 		dataSource = dsn
 	}
-	return pgconn.ParseConfig(dataSource)
+	cfg, err := pgx.ParseConfig(dataSource)
+	if err != nil {
+		return nil, err
+	}
+	return &cfg.Config, nil
 }
 
 // dataSourceUser returns the role a DSN connects as, read like dataSourceLabel
