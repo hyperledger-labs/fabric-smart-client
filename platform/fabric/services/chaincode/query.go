@@ -60,7 +60,11 @@ func (v *QueryView) Query(viewCtx view.Context) ([]byte, error) {
 		v.invokeCall.InvokerIdentity = fNetwork.IdentityProvider().DefaultIdentity()
 	}
 
-	invocation := channel.Chaincode(v.invokeCall.ChaincodeName).Query(v.invokeCall.Function, v.invokeCall.Args...).WithInvokerIdentity(v.invokeCall.InvokerIdentity)
+	chaincode := channel.Chaincode(v.invokeCall.ChaincodeName)
+	if chaincode == nil {
+		return nil, errors.Errorf("fabric chaincode %s not found", v.invokeCall.ChaincodeName)
+	}
+	invocation := chaincode.Query(v.invokeCall.Function, v.invokeCall.Args...).WithInvokerIdentity(v.invokeCall.InvokerIdentity)
 	for _, k := range slices.Sorted(maps.Keys(v.invokeCall.TransientMap)) {
 		invocation.WithTransientEntry(k, v.invokeCall.TransientMap[k])
 	}

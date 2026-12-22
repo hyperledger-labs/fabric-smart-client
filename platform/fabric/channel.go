@@ -85,12 +85,16 @@ func (c *Channel) Finality() *Finality {
 	return &Finality{finality: c.ch.Finality()}
 }
 
-// Chaincode returns the chaincode called name on the channel. A Chaguar channel has
-// no chaincodes; do not call it on a Chaguar network.
+// Chaincode returns the chaincode called name on the channel, or nil if the channel
+// has no chaincodes.
 func (c *Channel) Chaincode(name string) *Chaincode {
+	manager := c.ch.ChaincodeManager()
+	if manager == nil {
+		return nil
+	}
 	return &Chaincode{
 		fns:           c.fns,
-		chaincode:     c.ch.ChaincodeManager().Chaincode(name),
+		chaincode:     manager.Chaincode(name),
 		EventListener: newEventListener(c.subscriber, name),
 	}
 }
