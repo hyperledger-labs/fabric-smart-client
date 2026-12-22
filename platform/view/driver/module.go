@@ -22,9 +22,10 @@ type Module interface {
 }
 
 // Initializer is a Module that builds its services once every module has installed: it invokes,
-// opens stores, loads identities and registers services in the registry. Init does not listen,
-// connect or start goroutines that outlive the call. Modules initialize bottom-up, the module
-// the others build on first. Init does its I/O under ctx.
+// opens stores, loads identities and registers services in the registry. Init does not listen
+// or serve; the stores it opens may keep connections and goroutines until the node stops.
+// Modules initialize bottom-up, the module the others build on first. Init does its I/O under
+// ctx.
 type Initializer interface {
 	// Init builds the module's services from c.
 	Init(ctx context.Context, c *dig.Container) error

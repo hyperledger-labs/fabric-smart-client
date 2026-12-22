@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 // Package driver holds the storage contracts: the stores and their drivers, the
 // key-value store, pagination, isolation levels and the errors store drivers
-// return, and the key, value and transaction types stores are keyed by.
+// return, and the key and value types of the stored state.
 //
 // It also holds what a store driver builds on: the paginations (NewNoPagination,
 // NewEmptyPagination, NewOffsetPagination), NewPageIterator and PageWindow for reading
@@ -109,11 +109,13 @@ type KeyRange struct {
 
 // KeyValueStore models a key-value storage place
 type KeyValueStore interface {
-	// SetState sets the given value for the given namespace, key, and version
+	// SetState stores value under key in namespace. An empty value deletes the key, as
+	// PutState does in Fabric chaincode.
 	SetState(ctx context.Context, namespace Namespace, key PKey, value RawValue) error
-	// GetState gets the value and version for given namespace and key
+	// GetState returns the value stored under key in namespace. It returns nil and no
+	// error if the key is not set.
 	GetState(ctx context.Context, namespace Namespace, key PKey) (RawValue, error)
-	// DeleteState deletes the given namespace and key
+	// DeleteState deletes key from namespace.
 	DeleteState(ctx context.Context, namespace Namespace, key PKey) error
 	// GetStateRangeScanIterator returns an iterator over the key-values of namespace whose keys
 	// fall in r, sorted by key. A zero KeyRange scans the whole namespace, which should be used

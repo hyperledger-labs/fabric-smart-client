@@ -34,8 +34,8 @@ type Logger interface {
 
 // MetricsOptions selects the metrics backend.
 type MetricsOptions struct {
-	// Provider names the metrics backend: "prometheus" serves the metrics at /metrics; empty
-	// disables metrics, and any other value disables them with a warning.
+	// Provider names the metrics backend: "prometheus" serves the metrics at /metrics. Empty
+	// serves no /metrics endpoint; any other value serves none either and logs a warning.
 	Provider string
 }
 
@@ -43,7 +43,7 @@ type MetricsOptions struct {
 type Options struct {
 	// Metrics selects the metrics backend.
 	Metrics MetricsOptions
-	// Version is the value Start gives the version label of the fsc_version gauge.
+	// Version is the value Start gives the version label of the FSC version gauge.
 	Version string
 	// Logger is the logger the view SDK passes, through [NewLogger], to NewOperationSystem;
 	// nil means the default logger. NewOperationSystem does not read this field.
@@ -78,9 +78,9 @@ type System struct {
 	versionGauge    metrics.Gauge
 }
 
-// NewOperationSystem registers the operations endpoints on server and initialises the
-// metrics provider. It returns an error if the configured provider cannot be initialised;
-// an unknown provider disables metrics with a warning rather than failing.
+// NewOperationSystem registers the operations endpoints on server and sets up the
+// metrics provider. With an unknown provider name it logs a warning and serves no
+// /metrics endpoint.
 func NewOperationSystem(server Server, l Logger, metricsProvider metrics.Provider, o *Options) (*System, error) {
 	system := &System{
 		Server:  server,

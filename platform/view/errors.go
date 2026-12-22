@@ -13,7 +13,10 @@ var (
 	ErrServiceNotFound = errors.New("service not found")
 	// ErrResponderNotFound occurs when no responder view is found for an initiator.
 	ErrResponderNotFound = errors.New("responder not found")
-	// ErrViewExecutionFailed occurs when a view execution fails.
+	// ErrViewExecutionFailed is wrapped by the error returned when a view panics, and by the
+	// error a view service client returns when the view fails or the view service answers with
+	// an error response. [Context.RunView] returns the error a view's Call returns as is, not
+	// wrapped in ErrViewExecutionFailed.
 	ErrViewExecutionFailed = errors.New("failed running view")
 	// ErrDenied occurs when a policy refuses a request whose caller is authenticated.
 	ErrDenied = errors.New("access denied")

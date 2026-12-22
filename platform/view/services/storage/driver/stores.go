@@ -49,14 +49,18 @@ type BindingStore interface {
 	// long-term identity. It returns an error unless both are bound.
 	HaveSameBinding(ctx context.Context, this, that view.Identity) (bool, error)
 	// PutBindings binds each ephemeral to longTerm, or to the long-term identity
-	// longTerm is bound to, and binds longTerm to itself. An ephemeral already
-	// bound elsewhere keeps its binding without an error. An ephemeral that is a
-	// long-term identity is not bound, and PutBindings returns an error wrapping
-	// [ErrBindingRefused] after binding the others.
+	// longTerm is bound to, and binds that long-term identity to itself unless
+	// it is already bound to another identity. It returns an error if ephemeral
+	// holds more identities than the store accepts in one call; otherwise it
+	// does nothing if ephemeral is empty or longTerm is nil. An ephemeral
+	// already bound elsewhere keeps its binding without an error. An ephemeral
+	// that is a long-term identity is not bound, and PutBindings returns an
+	// error wrapping [ErrBindingRefused] after binding the others.
 	PutBindings(ctx context.Context, longTerm view.Identity, ephemeral ...view.Identity) error
 	// ReplaceBinding binds ephemeral to exactly longTerm, replacing any existing
 	// binding of ephemeral, and binds longTerm to itself unless it is already
-	// bound. If ephemeral is a long-term identity, it writes nothing and returns
+	// bound. It does nothing if longTerm or ephemeral is empty or if they are
+	// equal. If ephemeral is a long-term identity, it writes nothing and returns
 	// an error wrapping [ErrBindingRefused].
 	ReplaceBinding(ctx context.Context, longTerm, ephemeral view.Identity) error
 }

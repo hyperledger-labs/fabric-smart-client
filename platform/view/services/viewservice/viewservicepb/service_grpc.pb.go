@@ -37,7 +37,10 @@ type ViewServiceClient interface {
 	// ProcessCommand processes the passed command ensuring proper access control.
 	// The returned response allows the client to understand if the
 	// operation was successfully executed and if not, the response
-	// reports the reason of the failure.
+	// reports the reason of the failure. A busy or draining node, a view
+	// cancelled by the node's shutdown, a panic outside the view, and a
+	// response the node cannot sign end the call with an error instead of a
+	// response.
 	ProcessCommand(ctx context.Context, in *SignedCommand, opts ...grpc.CallOption) (*SignedCommandResponse, error)
 	StreamCommand(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[SignedCommand, SignedCommandResponse], error)
 }
@@ -82,7 +85,10 @@ type ViewServiceServer interface {
 	// ProcessCommand processes the passed command ensuring proper access control.
 	// The returned response allows the client to understand if the
 	// operation was successfully executed and if not, the response
-	// reports the reason of the failure.
+	// reports the reason of the failure. A busy or draining node, a view
+	// cancelled by the node's shutdown, a panic outside the view, and a
+	// response the node cannot sign end the call with an error instead of a
+	// response.
 	ProcessCommand(context.Context, *SignedCommand) (*SignedCommandResponse, error)
 	StreamCommand(grpc.BidiStreamingServer[SignedCommand, SignedCommandResponse]) error
 	mustEmbedUnimplementedViewServiceServer()

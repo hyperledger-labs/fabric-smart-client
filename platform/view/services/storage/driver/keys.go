@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 package driver
 
-// The key and value types that state is stored and versioned under.
+// The key and value types that state is stored under.
 type (
 	// PKey is the key a state is stored under within its namespace.
 	PKey = string

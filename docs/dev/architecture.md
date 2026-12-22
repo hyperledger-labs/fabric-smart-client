@@ -240,7 +240,7 @@ order:
 | Phase | Allowed | Order |
 | --- | --- | --- |
 | `Install(c, cfg)` | `Provide`, `Decorate`; never `Invoke` | top-down |
-| `Init(ctx, c)` | `Invoke`: build services, open stores, load identities, fill the registry; no listening, no connections, no goroutines that outlive the call | bottom-up |
+| `Init(ctx, c)` | `Invoke`: build services, open stores, load identities, fill the registry; no listening or serving; the stores it opens may keep connections and goroutines | bottom-up |
 | `Start(ctx, c)` | listen, connect, start goroutines | top-down |
 | `PostStart(ctx, c)` | after every `Start` | bottom-up |
 | `Stop(ctx)` | stop the module's own components, waiting for them until `ctx` is done | top-down |

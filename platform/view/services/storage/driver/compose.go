@@ -51,7 +51,9 @@ func CreateRangeKeysForPartialCompositeKey(objectType string, attributes []strin
 }
 
 // SplitCompositeKey splits a composite key built by CreateCompositeKey into its
-// objectType and attributes. It returns an error if compositeKey is not such a key.
+// objectType and attributes. It returns an error if compositeKey does not start with
+// the composite key prefix or contains no separator. Like the Fabric chaincode shim,
+// it ignores any text after the last separator.
 func SplitCompositeKey(compositeKey string) (string, []string, error) {
 	if !IsCompositeKey(compositeKey) {
 		return "", nil, errors.Errorf("not a composite key: [%x]", compositeKey)

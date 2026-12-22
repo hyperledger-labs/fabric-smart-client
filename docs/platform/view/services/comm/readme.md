@@ -513,11 +513,11 @@ deeply, as `<reason>: <error text>` (`session.ErrorPayload`); any other error
 as its text. On the initiator, `errors.Is` matches the error from
 `session.RejectionError`, from the receive helpers and from views that wrap it,
 such as `endorser.NewCollectEndorsementsView`, against any refusal with that
-reason. It does not match `session.ErrRejected`, which means that the node
-refused the session.
+reason. For an application reason it does not match `session.ErrRejected`,
+which means that the node refused the session.
 
 - **Pick an application reason**: A reason that is also a framework reason,
-  such as `busy`, is matched as that reason (see
+  such as `busy`, is matched as that reason and as `session.ErrRejected` (see
   [Error replies a node sends unasked](#error-replies-a-node-sends-unasked)).
 - **One hop only**: A responder that returns a refusal it received from a third
   party sends it as text, so its own caller matches no reason. To pass the

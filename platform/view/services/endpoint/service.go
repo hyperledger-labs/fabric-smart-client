@@ -65,9 +65,9 @@ type PublicKeyIDSynthesizer interface {
 // port names as configured and it has no PKI ID, which the Service derives from ID. The
 // Service copies Aliases and ID, so the caller may reuse them.
 type ResolverSpec struct {
-	// Name is the node's name; AddResolver merges a spec into the resolver of the same name.
-	// An empty name leaves the resolver out of the name index, so unnamed resolvers are never
-	// merged.
+	// Name is the node's name. AddResolver merges a spec into the resolver that Name already
+	// identifies (see [Service.AddResolver]). An empty name matches no resolver, so unnamed
+	// resolvers are never merged.
 	Name string
 	// Domain is the node's domain; with Name, it indexes the resolver as name.domain.
 	Domain string
@@ -95,7 +95,7 @@ type ResolverInfo struct {
 	// Organization is the organization the node belongs to, empty if none is
 	// configured.
 	Organization string
-	// Addresses maps port names to the node's addresses; nil means the node has no address.
+	// Addresses maps port names to the node's addresses; empty when the node has no address.
 	Addresses map[PortName]string
 	// Aliases are further names the resolver is found by; nil means none.
 	Aliases []string
@@ -173,9 +173,9 @@ func GetService(sp view.ServiceProvider) (*Service, error) {
 	return lookup.Get[*Service](sp)
 }
 
-// Resolve returns the endpoints of the passed identity.
-// If the passed identity does not have any endpoint set, the service checks
-// if the passed identity is bound to another identity that is returned together with its endpoints and public-key identifier.
+// Resolve returns the identity, a copy of the addresses and the PKI ID of the resolver of id.
+// It finds the resolver as GetResolver does and returns the same errors: a binding of id is
+// followed only when no resolver matches id itself.
 func (r *Service) Resolve(ctx context.Context, id view.Identity) (view.Identity, map[PortName]string, []byte, error) {
 	resolver, raw, err := r.Resolver(ctx, id)
 	if err != nil {
@@ -717,7 +717,9 @@ func (r *Service) Resolver(ctx context.Context, id view.Identity) (*Resolver, []
 	return resolver, r.pkiResolve(resolver), nil
 }
 
-// Resolvers returns a copy of all registered resolver information.
+// Resolvers returns a snapshot of the registered resolvers. The maps and slices of each
+// ResolverInfo belong to the Service: the caller may read them at any time but must not
+// modify them.
 func (r *Service) Resolvers() []ResolverInfo {
 	r.resolversMutex.RLock()
 	defer r.resolversMutex.RUnlock()

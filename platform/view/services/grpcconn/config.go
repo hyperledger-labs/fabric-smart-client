@@ -118,9 +118,8 @@ type ConnectionConfig struct {
 	//
 	// It has no yaml tag. The endpoint's tls: block is resolved separately, because an array
 	// element has no addressable configuration key — see ResolveEndpointClient.
-	// Trust anchors discovered at runtime, from a channel's MSPs, are appended to
-	// TLS.ServerRootCAs by whoever discovers them; they augment the configured pool rather
-	// than replacing it.
+	// A service that discovers trust anchors at runtime, from a channel's MSPs, builds new
+	// configs with its own copy of TLS.ServerRootCAs; a config passed in is not modified.
 	TLS SecureOptions `yaml:"-"`
 }
 
@@ -227,15 +226,13 @@ type SecureOptions struct {
 	CipherSuites []uint16
 	// MinVersion is the lowest TLS version to negotiate, as a crypto/tls VersionTLS*
 	// constant. Zero means tls.VersionTLS12 for both a dialled connection (via
-	// [SecureOptions.TLSConfig]) and a listener (via the explicit fallback in
-	// grpc/server.go's newServerFromListener).
+	// [SecureOptions.TLSConfig]) and a listener.
 	MinVersion uint16
 	// MaxVersion is the highest TLS version to negotiate. Zero means tls.VersionTLS13 for
-	// both a dialled connection (via [SecureOptions.TLSConfig]) and a listener (via the
-	// explicit fallback in grpc/server.go's newServerFromListener); MinVersion has no
-	// bearing on this default, so a floor set alone does not lower the ceiling. A listener
-	// whose certificate is ML-DSA refuses to start below tls.VersionTLS13: Go's crypto/tls
-	// negotiates ML-DSA only over TLS 1.3.
+	// both a dialled connection (via [SecureOptions.TLSConfig]) and a listener; MinVersion
+	// has no bearing on this default, so a floor set alone does not lower the ceiling. A
+	// listener whose certificate is ML-DSA refuses to start below tls.VersionTLS13: Go's
+	// crypto/tls negotiates ML-DSA only over TLS 1.3.
 	MaxVersion uint16
 	// TimeShift makes TLS handshakes time sampling shift to the past by a given duration
 	TimeShift time.Duration

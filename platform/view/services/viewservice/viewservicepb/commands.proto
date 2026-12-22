@@ -110,6 +110,6 @@ message SignedCommandResponse {
     // Response is the serialised version of a CommandResponse message
     bytes response = 1;
 
-    // Signature is the signature over command
+    // Signature is the node's signature over response
     bytes signature = 2;
 }

@@ -34,8 +34,9 @@ var shutdownGracePeriod = 5 * time.Second
 type Options struct {
 	// ListenAddress is the address the server listens on.
 	ListenAddress string
-	// TLS is the resolved server-side TLS for this listener. Resolution, validation and
-	// file loading all happen in internal/view/tlsconfig before it gets here.
+	// TLS is the server-side TLS of the listener. With a positive TLS.ReloadInterval, the
+	// server re-reads TLS.CertFile and TLS.KeyFile every interval and serves the new pair; a
+	// pair that does not load keeps the current one.
 	TLS grpcconn.SecureOptions
 }
 

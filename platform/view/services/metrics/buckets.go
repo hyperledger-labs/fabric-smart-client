@@ -16,9 +16,12 @@ const (
 	sigDigits = 6 // Number of significant digits for rounding bucket values
 )
 
-// ExponentialBucketTimeRange creates a bucket set for a histogram
-// that has exponentially increasing intervals between the values, e.g. 0, 0.5, 1, 2, 4, 8, ...
-// Fixed to guarantee exactly 'buckets' number of buckets and produce clean floating-point values.
+// ExponentialBucketTimeRange returns as many histogram bucket bounds as
+// buckets, in seconds, from start to end. The first bound is start and the last
+// is end; the gaps from start to the later bounds grow by a roughly constant
+// factor, so the bounds spread exponentially. The bounds are rounded to a few
+// significant digits. If buckets is 1 or less, or end is not after start, it
+// returns start only.
 func ExponentialBucketTimeRange(start, end time.Duration, buckets int) []float64 {
 	if buckets <= 1 {
 		return []float64{roundToSignificantDigits(start.Seconds())}

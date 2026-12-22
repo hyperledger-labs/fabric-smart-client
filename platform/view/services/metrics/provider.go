@@ -23,8 +23,9 @@ type Provider interface {
 
 // A Counter represents a monotonically increasing value.
 type Counter interface {
-	// With is used to provide label values when updating a Counter. This must be
-	// used to provide values for all LabelNames provided to CounterOpts.
+	// With returns a Counter with the given labels attached, passed as alternating
+	// label names and values. Before the Counter is updated, the With calls together
+	// must give a value for each label in LabelNames and for no other label.
 	With(labelValues ...string) Counter
 
 	// Add increments a counter value.
@@ -54,8 +55,8 @@ type CounterOpts struct {
 	// of these label names.
 	LabelNames []string
 
-	// LabelHelp provides help information for labels. When set, this information
-	// will be used to populate the documentation.
+	// LabelHelp describes the labels, keyed by label name. The Prometheus
+	// provider ignores it.
 	LabelHelp map[string]string
 }
 
@@ -63,8 +64,9 @@ type CounterOpts struct {
 
 // A Gauge is a meter that expresses the current value of some metric.
 type Gauge interface {
-	// With is used to provide label values when recording a Gauge value. This
-	// must be used to provide values for all LabelNames provided to GaugeOpts.
+	// With returns a Gauge with the given labels attached, passed as alternating
+	// label names and values. Before the Gauge is updated, the With calls together
+	// must give a value for each label in LabelNames and for no other label.
 	With(labelValues ...string) Gauge
 
 	// Add increments a Gauge value.
@@ -97,8 +99,8 @@ type GaugeOpts struct {
 	// of these label names.
 	LabelNames []string
 
-	// LabelHelp provides help information for labels. When set, this information
-	// will be used to populate the documentation.
+	// LabelHelp describes the labels, keyed by label name. The Prometheus
+	// provider ignores it.
 	LabelHelp map[string]string
 }
 
@@ -107,9 +109,9 @@ type GaugeOpts struct {
 // A Histogram is a meter that records an observed value into quantized
 // buckets.
 type Histogram interface {
-	// With is used to provide label values when recording a Histogram
-	// observation. This must be used to provide values for all LabelNames
-	// provided to HistogramOpts.
+	// With returns a Histogram with the given labels attached, passed as alternating
+	// label names and values. Before the Histogram is updated, the With calls together
+	// must give a value for each label in LabelNames and for no other label.
 	With(labelValues ...string) Histogram
 	// Observe records value in the histogram.
 	Observe(value float64)
@@ -152,8 +154,10 @@ type HistogramOpts struct {
 
 	// NativeHistogramZeroThreshold defines the width of the zero bucket.
 	// Observations in the range [-ZeroThreshold, +ZeroThreshold] are counted in
-	// a dedicated zero bucket. A value of 0 means the zero bucket only contains
-	// observations that are exactly zero.
+	// a dedicated zero bucket. A value of 0 means the Prometheus default
+	// threshold; a negative value means the zero bucket only contains
+	// observations that are exactly zero. It applies only when native
+	// histograms are enabled.
 	NativeHistogramZeroThreshold float64
 
 	// LabelNames provides the names of the labels that can be attached to this
@@ -161,7 +165,7 @@ type HistogramOpts struct {
 	// of these label names.
 	LabelNames []string
 
-	// LabelHelp provides help information for labels. When set, this information
-	// will be used to populate the documentation.
+	// LabelHelp describes the labels, keyed by label name. The Prometheus
+	// provider ignores it.
 	LabelHelp map[string]string
 }

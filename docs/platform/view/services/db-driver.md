@@ -253,8 +253,8 @@ The constructors pass the options from `ConfigReader.MigrateOptions()`:
 `skipCreateTable: true` they add `migrate.WithCheckOnly()`: no step runs,
 no table is created, `CreateSchema(ctx)` is not called, and a `Versioned` store
 with steps pending fails with `migrate.ErrPending`, naming the store, both
-versions and each pending step. The open still records the opener, so the node
-role needs `SELECT`, `INSERT` and `UPDATE` on the openers table. A database
+versions and each pending step. An open that succeeds still records the opener,
+so the node role needs `SELECT`, `INSERT` and `UPDATE` on the openers table. A database
 managed outside the node must therefore be migrated before the node opens it.
 Run `node migrate` (see [Node CLI](../../../reference/node-cli.md#node-migrate))
 with a role that may change the schema, then start the node.

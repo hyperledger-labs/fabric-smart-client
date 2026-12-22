@@ -27,10 +27,11 @@ type SigService interface {
 	// GetSigningIdentity returns the signer identity bound to the passed identity.
 	GetSigningIdentity(identity view.Identity) (view.SigningIdentity, error)
 
-	// IsMe returns true if a signer was ever registered for the passed identity
+	// IsMe returns true if the passed identity is an identity the node has a signer for.
 	IsMe(ctx context.Context, identity view.Identity) bool
 
-	// AreMe returns the hashes of the passed identities that have a signer registered before
+	// AreMe returns the [view.Identity.UniqueID] of each passed identity the node has a signer
+	// for, in no particular order.
 	AreMe(ctx context.Context, identities ...view.Identity) []string
 }
 
@@ -45,7 +46,6 @@ type SigDeserializer interface {
 	DeserializeSigner(raw []byte) (view.Signer, error)
 
 	// Info returns a human-readable description of the passed serialized identity.
-	// auditInfo is optional: identity types that support it (e.g. idemix) use it to add
-	// the enrollment ID and return an error if it does not match raw; others ignore it.
+	// auditInfo is optional, and an implementation may ignore it.
 	Info(raw, auditInfo []byte) (string, error)
 }

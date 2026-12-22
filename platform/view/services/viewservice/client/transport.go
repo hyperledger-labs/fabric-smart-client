@@ -25,8 +25,9 @@ type Transport interface {
 	// Open returns a view service client and a closer that releases what Open acquired.
 	// It fails with the gRPC status of ctx (Canceled or DeadlineExceeded) if ctx has ended.
 	Open(ctx context.Context) (viewservicepb.ViewServiceClient, io.Closer, error)
-	// Certificate returns the client TLS certificate the transport presents, or nil. Commands
-	// name its hash, which the view service checks against the connection.
+	// Certificate returns the client TLS certificate the transport presents, or nil or an empty
+	// certificate when it presents none. Commands name its hash, which the view service checks
+	// against the connection.
 	Certificate() *tls.Certificate
 }
 

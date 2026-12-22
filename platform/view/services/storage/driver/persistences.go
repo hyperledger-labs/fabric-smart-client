@@ -21,9 +21,11 @@ const DefaultPersistence PersistenceName = "default"
 var validPersistenceName = regexp.MustCompile(`^[A-Za-z0-9_-]*$`)
 
 // GetPersistenceName returns the persistence name configured under prefix. An unset key returns
-// an empty name, which selects the default persistence. It returns an error if the value is not
-// a string, or if it contains a character other than a letter, digit, '_' or '-'. Neither error
-// includes the configured value, since a misplaced value is often a dataSource with a password.
+// an empty name, which selects the default persistence. It returns an error if cs cannot read
+// the value as a string (the node's configuration reads a number as its digits and a bool as
+// "1" or "0"), or if it contains a character other than a letter, digit, '_' or '-'. Neither
+// error includes the configured value, since a misplaced value is often a dataSource with a
+// password.
 func GetPersistenceName(cs Config, prefix string) (PersistenceName, error) {
 	var persistence PersistenceName
 	if err := cs.UnmarshalKey(prefix, &persistence); err != nil {

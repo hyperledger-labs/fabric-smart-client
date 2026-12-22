@@ -139,9 +139,9 @@ func pemBlocksFromFileDecodeHook(f, t reflect.Kind, data any) (any, error) {
 	return result, nil
 }
 
-// enhancedExactUnmarshal is intended to unmarshal a config file into a structure
-// producing error when extraneous variables are introduced and supporting
-// the time.Duration type
+// enhancedExactUnmarshal unmarshals the configuration under key into output,
+// decoding durations, byte sizes and file references. Unknown keys are
+// ignored.
 func enhancedExactUnmarshal(v *koanf.Koanf, key string, output any) error {
 	oType := reflect.TypeOf(output)
 	if oType.Kind() != reflect.Pointer {

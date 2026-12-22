@@ -116,9 +116,10 @@ func (o *Service) RegisterSigner(ctx context.Context, identity view.Identity, si
 // RegisterEphemeralSigner is [Service.RegisterSigner] for a signer the service's deserializer
 // can rebuild from identity, such as an idemix pseudonym's: the service keeps signer and
 // verifier in its bounded caches, and rebuilds them with the deserializer once evicted.
-// [Service.IsMe] still finds identity after the eviction, in the signer store. A signer the
-// deserializer cannot rebuild, such as one that exists only in memory, is lost once evicted:
-// register it with [Service.RegisterSigner].
+// After the eviction, [Service.IsMe] finds identity in the signer store, if [NewService] was
+// given one; without a store, IsMe reports identity again only once [Service.GetSigner] has
+// rebuilt its signer. A signer the deserializer cannot rebuild, such as one that exists only
+// in memory, is lost once evicted: register it with [Service.RegisterSigner].
 func (o *Service) RegisterEphemeralSigner(ctx context.Context, identity view.Identity, signer view.Signer, verifier view.Verifier) error {
 	return o.bindSigner(ctx, identity, signer, verifier, true)
 }
@@ -299,8 +300,8 @@ func (o *Service) GetVerifier(identity view.Identity) (view.Verifier, error) {
 // by a remote party, which must not grow the cache before they are verified.
 //
 // Neither LookupVerifier nor GetVerifier checks that identity belongs to a
-// known party: the x509 deserializer accepts any PEM-encoded ECDSA public key
-// or certificate, so a verified signature shows only that the signer holds the
+// known party: the x509 deserializer accepts any PEM-encoded ECDSA or ML-DSA
+// public key or certificate, so a verified signature shows only that the signer holds the
 // key for identity. Check an identity a remote party chose against the parties
 // expected, for example with endpoint.Service.IsBoundTo, before trusting it.
 func (o *Service) LookupVerifier(identity view.Identity) (view.Verifier, error) {

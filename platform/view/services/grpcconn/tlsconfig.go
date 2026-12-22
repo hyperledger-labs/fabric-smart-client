@@ -43,7 +43,7 @@ func (so SecureOptions) TLSConfig() (*tls.Config, error) {
 		// A resumed session does not re-verify the peer's chain, so a custom
 		// VerifyPeerCertificate would never run on one and the check could be skipped by
 		// resuming. Disabling tickets forces a full handshake every time, which is what
-		// grpc/server.go and the gRPC client have always done.
+		// the listener and the gRPC client do too.
 		SessionTicketsDisabled: true,
 	}
 

@@ -119,11 +119,12 @@ func (r *refusal) Is(target error) bool {
 // share. A responder view that fails with an error wrapping it sends "<reason>: <error text>"
 // (see ErrorPayload), and errors.Is matches the error the initiator gets for that reply, from
 // RejectionError or from a view that wraps it, such as endorser.NewCollectEndorsementsView,
-// against any refusal with that reason. It does not match ErrRejected.
+// against any refusal with that reason. For an application reason it does not match
+// ErrRejected.
 //
-// reason should be specific to the application, such as "tlog.stale_size": a reply that
-// starts with a framework reason, such as "busy: ", matches that reason's sentinel instead.
-// As for those, the reason is what the remote end claims, not proof that a check ran.
+// reason should be specific to the application, such as "tlog.stale_size". For a framework
+// reason, such as "busy", the initiator's error also matches that reason's sentinel and
+// ErrRejected. Either way, the reason is what the remote end claims, not proof of a check.
 func NewRefusal(reason string) error { return &refusal{reason: reason} }
 
 // ErrorPayload returns the payload of the error reply for err, the error of a responder view:

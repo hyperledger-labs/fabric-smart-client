@@ -275,8 +275,8 @@ func (c *Context) Identity(ref string) (view.Identity, error) {
 	return c.resolver.GetIdentity(ref, nil)
 }
 
-// IsMe returns true if the passed identity is an alias
-// of the identity bound to this context, false otherwise.
+// IsMe returns true if the passed identity is an identity the node has a signer for, false
+// otherwise.
 func (c *Context) IsMe(id view.Identity) bool {
 	return c.localIdentityChecker.IsMe(c.Context(), id)
 }
@@ -288,7 +288,8 @@ func (c *Context) Caller() view.Identity {
 
 // GetSession returns a session to the passed remote party for the given view caller.
 // Sessions are cached by the caller view's type and the party, and a closed one is replaced.
-// The session can be bound to other caller views by passing them as additional parameters.
+// When GetSession opens a new session, it also caches it under the type of each view in
+// boundToViews; when it returns a session already cached, it does not bind it to them.
 // A new session states the protocol name caller declares (see ProtocolView), so views that pass
 // Initiator() as caller, such as FSC's bundled views, open sessions under the protocol of the
 // view that started the context.
