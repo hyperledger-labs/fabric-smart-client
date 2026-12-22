@@ -42,6 +42,8 @@ The WebSocket transport implementation is built on top of the standard Go
 
 ```mermaid
 graph TD
+    accTitle: WebSocket transport components
+    accDescr: The P2PNode uses the websocket host, which has a client and a server. Both use the ws.MultiplexedProvider, whose websocket.Conn carries ws.stream values that read through a delimitedReader.
     Node[P2PNode] --> Host[websocket.host]
     Host --> Client[websocket.client]
     Host --> Server[websocket.server]
@@ -94,6 +96,24 @@ preamble.
    Err frame starting with `version:`; the WebSocket stays open. A `StreamMeta`
    without a preamble comes from an older release and is accepted. See
    [Stream preamble](./readme.md#stream-preamble).
+
+```mermaid
+sequenceDiagram
+    accTitle: WebSocket handshake
+    accDescr: The client opens a mutual TLS connection and checks that the server's certificate key gives the PeerID it dialed. It sends the WebSocket upgrade, and the server answers with its preamble in the Fsc-Preamble header, which the client checks; a malformed preamble or another framing epoch closes the connection. For each logical stream, the client then sends StreamMeta with its PeerID, context and session IDs and preamble. The server checks the PeerID against the client certificate and then the client's preamble.
+    participant C as Client
+    participant S as Server
+    C->>S: 1-3. TLS connect, mutual TLS with the node identities
+    Note over C: Server key gives another PeerID:<br/>fail, send nothing
+    C->>S: 4. Upgrade: websocket
+    S-->>C: Upgrade response, Fsc-Preamble header
+    Note over C: 5. Bad preamble or other<br/>framing epoch: close
+    loop Each logical stream
+        C->>S: 6. StreamMeta: PeerID, ContextID, SessionID, preamble
+        Note over S: 7. PeerID differs from<br/>the certificate's: terminate
+        Note over S: 8. Bad preamble: Err frame<br/>"version:", the WebSocket stays open
+    end
+```
 
 ## Multiplexing and logical streams
 

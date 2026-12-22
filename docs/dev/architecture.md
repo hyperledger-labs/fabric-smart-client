@@ -81,6 +81,15 @@ one of four kinds, and its path says which:
   `platform/view/driver`. A constructor or configuration parser lives with the
   service it builds.
 
+![The package kinds of one platform. The application programs against the API
+package platform/&lt;platform&gt;, implements plug-ins against the contracts in
+driver/, and installs the Module of sdk/. The API uses the contracts in driver/;
+sdk/ wires the services in services/&lt;name&gt; (service API, GetX(sp)) and the
+implementation in internal/&lt;platform&gt;/&lt;component&gt;, which is not
+importable outside FSC and implements the services and the contracts. driver/
+imports pkg/, platform and driver packages, with two exceptions named in the
+text](../imgs/package-kinds.svg)
+
 No public package of the root module or of a module released with it contains
 mocks or fakes. The fake of a public contract is generated once into its
 platform's `internal/<platform>/mock`, and the fake of an internal interface

@@ -22,6 +22,14 @@ session-based interface (`view.Session`). It handles:
 
 ### Components
 
+![A View calls GetSession on its view context, which resolves the party with the
+EndpointService and asks the Comm service for a new session; the Comm service
+has the P2PNode, with its stream cache and dispatchMessages loop, create the
+NetworkStreamSession, the view.Session. The View sends and receives on that
+session, which passes ViewPackets to the P2PNode. The P2PNode opens streams on
+the P2PHost, WebSocket or libp2p, which holds the connection to the remote FSC
+node.](../../../../imgs/comm-overview.svg)
+
 1. **P2PNode**: The central orchestrator that manages active streams, sessions,
    and message dispatching. A single dispatcher goroutine delivers incoming
    messages to the sessions (see
@@ -44,9 +52,11 @@ session-based interface (`view.Session`). It handles:
 ### Message flow
 
 1. A View calls `context.GetSession(caller, party)`.
-2. The Comm service queries the **EndpointService** to resolve the `party`'s
-   network address and identity.
-3. The Comm service either retrieves an existing session or creates a new one.
+2. The view context reuses the session it holds for the caller and the party,
+   if it is still open. Otherwise it queries the **EndpointService** to resolve
+   the `party`'s network address and identity.
+3. The view context asks the Comm service for a new session, and the `P2PNode`
+   creates the `NetworkStreamSession`.
 4. When a message is sent, the `P2PNode` checks for a cached stream to the
    target peer.
 5. Messages are wrapped in a `ViewPacket` (Protobuf) which includes session and
@@ -248,7 +258,34 @@ each other's sessions, whichever opens them.
 A first message, one that reaches the master session, either starts a responder
 view or is answered with an error the initiator did not ask for. The view P2P
 service (`internal/view/viewservice/p2p`) sends every such error through one
-path:
+path. The checks run in this order:
+
+```mermaid
+flowchart TD
+    accTitle: Admission of a first message
+    accDescr: The checks the view P2P service runs on a first message, in order. A message with status ERROR or an empty caller is dropped. A message that fails the responder, version, draining, per-peer or node-wide check gets the error reply named on its edge, or is dropped when the rejection bounds are full. A sender that cannot be resolved gets authorizer_error if the responder has an authorizer and is dropped otherwise; an authorizer that denies or fails leads to unauthorized or authorizer_error. Otherwise the responder runs.
+    M[First message] --> C1[Status ERROR<br/>or empty caller?]
+    C1 -->|yes| D[Drop]
+    C1 -->|no| C2[Responder for the<br/>protocol or caller?]
+    C2 -->|no: unknown_view| REJ[Error reply, or drop<br/>when the rejection<br/>bounds are full]
+    C2 -->|yes| C3[Version in range?]
+    C3 -->|no: no_common_version| REJ
+    C3 -->|yes| C4[Draining and sender<br/>not a party?]
+    C4 -->|yes: draining| REJ
+    C4 -->|no| C5[Peer at<br/>maxRespondersPerPeer?]
+    C5 -->|yes: busy| REJ
+    C5 -->|no| C6[Node at<br/>maxResponders?]
+    C6 -->|yes: node_busy| REJ
+    C6 -->|no| C7[Sender resolvable?]
+    C7 -->|no, no authorizer| D
+    C7 -->|no: authorizer_error| AREP[Error reply from<br/>the responder slot]
+    C7 -->|yes| C8[Authorizer allows?]
+    C8 -->|denies: unauthorized| AREP
+    C8 -->|fails: authorizer_error| AREP
+    C8 -->|allows, or none| RUN[Run the responder]
+```
+
+Every error reply has these properties:
 
 - **Reasons and payload**: The payload is `<reason>: <detail>`.
   `busy: too many concurrent responders for this peer` answers a peer over

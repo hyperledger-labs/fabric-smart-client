@@ -33,6 +33,8 @@ TCP/TLS connections for every logical session between peers.
 
 ```mermaid
 graph TD
+    accTitle: WebSocket multiplexer
+    accDescr: The MultiplexedProvider manages one physical WebSocket connection, whose readIncoming loop demultiplexes the frames to the sub-connections 1 to N.
     Provider[MultiplexedProvider]
 
     subgraph "Physical Layer"
@@ -50,6 +52,7 @@ graph TD
     PConn --> ReadLoop
     ReadLoop -->|Demultiplexes| Sub1
     ReadLoop -->|Demultiplexes| Sub2
+    ReadLoop -->|Demultiplexes| SubN
 ```
 
 ## Protocol
