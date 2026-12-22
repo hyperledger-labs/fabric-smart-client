@@ -321,7 +321,27 @@ func TestHasBeenEndorsedBy(t *testing.T) {
 	t.Run("no verifier provider", func(t *testing.T) {
 		t.Parallel()
 		responses := []*fabric.ProposalResponse{fabric.NewProposalResponse(signedResponse("alice", "good"))}
-		require.ErrorContains(t, endorsedBy(responses, nil, view.Identity("alice")), "no verifier provider")
+		require.ErrorContains(t, endorsedBy(nil, responses, nil, view.Identity("alice")), "no verifier provider")
+	})
+
+	t.Run("response for another transaction", func(t *testing.T) {
+		t.Parallel()
+		fakeCM := &fdrivermock.ChannelMembership{}
+		fakeCM.GetVerifierReturns(verifierAccepting("good"), nil)
+		fakeCh := &fdrivermock.Channel{}
+		fakeCh.ChannelMembershipReturns(fakeCM)
+		fakeFNS := &fdrivermock.FabricNetworkService{}
+		fakeFNS.ChannelReturns(fakeCh, nil)
+		fakeTx := &fdrivermock.Transaction{}
+		fakeTx.ChannelReturns("ch1")
+		wrongTxResp := &endorsingProposalResponse{
+			ProposalResponse: signedResponse("alice", "good"),
+			endorsesErr:      errors.New("proposal response does not endorse transaction [tx1]"),
+		}
+		fakeTx.ProposalResponsesReturns([]driver.ProposalResponse{signedResponse("bob", "good"), wrongTxResp}, nil)
+
+		et := &Transaction{Transaction: fabric.NewTransaction(fabric.NewNetworkService(nil, fakeFNS, "net1"), fakeTx)}
+		require.ErrorContains(t, et.HasBeenEndorsedBy(view.Identity("alice")), "does not endorse transaction [tx1]")
 	})
 
 	t.Run("proposal responses error", func(t *testing.T) {
@@ -342,6 +362,13 @@ func TestHasBeenEndorsedBy(t *testing.T) {
 		require.ErrorContains(t, et.HasBeenEndorsedBy([]byte("alice")), "no channel")
 	})
 }
+
+type endorsingProposalResponse struct {
+	driver.ProposalResponse
+	endorsesErr error
+}
+
+func (r *endorsingProposalResponse) Endorses(driver.Transaction) error { return r.endorsesErr }
 
 func TestTransactionConstructors(t *testing.T) {
 	t.Parallel()

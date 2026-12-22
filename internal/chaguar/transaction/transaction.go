@@ -520,6 +520,9 @@ func (t *Transaction) AppendProposalResponse(response driver.ProposalResponse) e
 	if !ok {
 		return errors.Errorf("wrong proposal response type: %T", response)
 	}
+	if err := resp.Endorses(t); err != nil {
+		return err
+	}
 
 	return t.recordProposalResponse(resp.PR())
 }

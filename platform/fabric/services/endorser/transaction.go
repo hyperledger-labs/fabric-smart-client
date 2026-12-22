@@ -183,7 +183,7 @@ func (t *Transaction) HasBeenEndorsedBy(parties ...view.Identity) error {
 	providers := append(slices.Clone(t.verifierProviders), ch.MSPManager())
 
 	for _, party := range parties {
-		if err := endorsedBy(responses, providers, party); err != nil {
+		if err := endorsedBy(t.Transaction, responses, providers, party); err != nil {
 			return err
 		}
 	}
@@ -192,14 +192,18 @@ func (t *Transaction) HasBeenEndorsedBy(parties ...view.Identity) error {
 
 // endorsedBy returns nil if a response satisfies HasBeenEndorsedBy for party. Otherwise the
 // error tells which check the party's responses fail: none names it, one endorses another
-// payload, or its signature does not verify with any provider.
-func endorsedBy(responses []*fabric.ProposalResponse, providers []driver.VerifierProvider, party view.Identity) error {
+// transaction or payload, or its signature does not verify with any provider.
+func endorsedBy(tx *fabric.Transaction, responses []*fabric.ProposalResponse, providers []driver.VerifierProvider, party view.Identity) error {
 	if len(providers) == 0 {
 		return errors.Errorf("no verifier provider to check the endorsement of party [%s]", party)
 	}
 	err := errors.Errorf("no proposal response from party [%s]", party)
 	for _, r := range responses {
 		if !bytes.Equal(r.Endorser(), party) {
+			continue
+		}
+		if terr := r.Endorses(tx); terr != nil {
+			err = errors.Wrapf(terr, "proposal response of party [%s]", party)
 			continue
 		}
 		if !bytes.Equal(r.Payload(), responses[0].Payload()) {

@@ -171,6 +171,9 @@ func (c *ParallelCollectEndorsementsOnProposalView) Call(viewCtx view.Context) (
 			if !verified {
 				return nil, errors.Errorf("failed to verify signature for party [%s]", a.party.String())
 			}
+			if err := proposalResponse.Endorses(c.tx.Transaction); err != nil {
+				return nil, errors.Wrapf(err, "received proposal response for wrong transaction from party [%s]", a.party.String())
+			}
 
 			logger.DebugfContext(viewCtx.Context(), "Appended proposal")
 			err = c.tx.AppendProposalResponse(proposalResponse)

@@ -169,6 +169,9 @@ func (c *collectEndorsementsView) Call(viewCtx view.Context) (any, error) {
 			if !verified {
 				return nil, errors.Errorf("failed to verify signature for party [%s][%s]", endorser.String(), string(endorser))
 			}
+			if err := proposalResponse.Endorses(c.tx.Transaction); err != nil {
+				return nil, errors.Wrapf(err, "received proposal response for wrong transaction from party [%s]", party)
+			}
 			// Check the content of the response
 			// Now results can be equal to what this node has proposed or different
 			if !bytes.Equal(res, proposalResponse.Results()) {
