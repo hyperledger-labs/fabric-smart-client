@@ -295,9 +295,14 @@ func (t *Transaction) SetFromEnvelopeBytes(raw []byte) error {
 	return t.tx.SetFromEnvelopeBytes(raw)
 }
 
-// Proposal returns the transaction's proposal.
+// Proposal returns the transaction's proposal, or nil if it has none yet, such as a
+// transaction read from an envelope.
 func (t *Transaction) Proposal() *Proposal {
-	return &Proposal{t.tx.Proposal()}
+	p := t.tx.Proposal()
+	if p == nil {
+		return nil
+	}
+	return &Proposal{p}
 }
 
 // SignedProposal returns the transaction's signed proposal; see [SignedProposal] for a
