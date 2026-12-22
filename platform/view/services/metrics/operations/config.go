@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package operations
 
 import (
+	"github.com/hyperledger-labs/fabric-smart-client/internal/buildinfo"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/opsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
@@ -33,7 +34,7 @@ func NewOptionsFromConfig(c driver.ConfigService) (*Options, error) {
 	}
 	return &Options{
 		Metrics:    MetricsOptions{Provider: c.GetString("fsc.metrics.provider")},
-		Version:    "1.0.0",
+		Version:    buildinfo.Get().FSCVersion,
 		Logger:     logging.MustGetLogger().With("server", "MetricsServer"),
 		ClientAuth: clientAuth,
 	}, nil

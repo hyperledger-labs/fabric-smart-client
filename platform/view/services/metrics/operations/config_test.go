@@ -17,6 +17,7 @@ import (
 	"github.com/hyperledger/fabric-lib-go/common/flogging"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/buildinfo"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/config/configtest"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/tlsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
@@ -42,7 +43,7 @@ func TestNewOptionsFromConfig(t *testing.T) {
 			require.NoError(t, err)
 			require.NotNil(t, opts)
 			require.Equal(t, "prometheus", opts.Metrics.Provider)
-			require.Equal(t, "1.0.0", opts.Version)
+			require.Equal(t, buildinfo.Get().FSCVersion, opts.Version)
 			require.Equal(t, tc.want, opts.ClientAuth)
 			require.NotNil(t, NewLogger(opts.Logger))
 		})

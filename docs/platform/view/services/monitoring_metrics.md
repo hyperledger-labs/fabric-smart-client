@@ -166,9 +166,9 @@ alert.
 
 ### Operations
 
-| Metric                                             | Type  | Labels    | Description                                                                                |
-| -------------------------------------------------- | ----- | --------- | ------------------------------------------------------------------------------------------ |
-| `fsc_view_services_metrics_operations_fsc_version` | gauge | `version` | FSC version information. The gauge is set to `1` at startup for the active version string. |
+| Metric                                             | Type  | Labels    | Description                                                                             |
+| -------------------------------------------------- | ----- | --------- | --------------------------------------------------------------------------------------- |
+| `fsc_view_services_metrics_operations_fsc_version` | gauge | `version` | Set to `1` at startup; `version` is the FSC module version that `node version` reports. |
 
 Primary implementation: `platform/view/services/metrics/operations/metrics.go`,
 initialized by `platform/view/services/metrics/operations/system.go`.
