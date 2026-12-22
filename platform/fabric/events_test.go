@@ -157,6 +157,32 @@ func TestEventServiceMultipleClose(t *testing.T) {
 	}, timeout, tick)
 }
 
+// CloseChaincodeEvents returns at once, also when called again, on a listener that
+// never subscribed, and ChaincodeEvents afterwards returns a closed channel without
+// subscribing.
+func TestEventListenerCloseBeforeSubscribe(t *testing.T) {
+	t.Parallel()
+	subscriber := &mockSubscriber{}
+	listener := newEventListener(subscriber, "testChaincode")
+
+	done := make(chan struct{})
+	go func() {
+		listener.CloseChaincodeEvents()
+		listener.CloseChaincodeEvents()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		require.FailNow(t, "CloseChaincodeEvents blocked")
+	}
+
+	require.True(t, isClosed(listener.ChaincodeEvents()))
+	subscriber.m.RLock()
+	defer subscriber.m.RUnlock()
+	require.Nil(t, subscriber.listener)
+}
+
 func TestEventListenerDeadlock(t *testing.T) {
 	t.Parallel()
 	subscriber := &mockSubscriber{}

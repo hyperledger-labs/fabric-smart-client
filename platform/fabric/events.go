@@ -96,8 +96,16 @@ func (e *EventListener) ChaincodeEvents() <-chan *driver.ChaincodeEvent {
 	return e.eventCh
 }
 
-// CloseChaincodeEvents closes the channel from which chaincode events are read.
+// CloseChaincodeEvents closes the channel from which chaincode events are read. It
+// returns at once if the listener is already closed. Called before ChaincodeEvents,
+// it closes the listener without subscribing, and ChaincodeEvents then returns a
+// closed channel.
 func (e *EventListener) CloseChaincodeEvents() {
+	e.subscribeOnce.Do(func() {
+		// nothing subscribed and no goroutine to stop
+		close(e.closed)
+		close(e.eventCh)
+	})
 	select {
 	case e.closing <- struct{}{}:
 		<-e.closed
