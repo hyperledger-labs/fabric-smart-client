@@ -44,8 +44,9 @@ logging:
   spec: grpc=error:libp2p=warn:debug
   otel:
     # sanitize removes non-printable characters from the log messages recorded as OpenTelemetry
-    # span events, and prefixes such a message with "[nonprintable] ". Non-printable strings can
-    # break the tracing system. Leaving it out means false.
+    # span events and as the span status description, and prefixes such a message with
+    # "[nonprintable] ". Non-printable strings can break the tracing system. Leaving it out
+    # means false.
     sanitize: true
 
 # ------------------- FSC Node Configuration -------------------------

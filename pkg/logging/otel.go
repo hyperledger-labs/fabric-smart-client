@@ -27,13 +27,13 @@ func (l *logger) spanEvent(ctx context.Context, level Level, msg string) {
 	if !span.IsRecording() {
 		return
 	}
-	if level >= ErrorLevel {
-		span.SetStatus(codes.Error, msg)
-	}
 	// Read at the call. Package-level loggers are created during package
 	// initialization, and Init applies logging.otel.sanitize later.
 	if otelSanitize() {
 		msg = filterPrintableWithMarker(msg)
+	}
+	if level >= ErrorLevel {
+		span.SetStatus(codes.Error, msg)
 	}
 	span.AddEvent(msg, trace.WithAttributes(attribute.String(loggerNameKey, l.name)))
 }
