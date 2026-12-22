@@ -129,14 +129,16 @@ func (n *Namespace) AddInputByLinearID(ctx context.Context, id string, state any
 	// retrieve the state from the local vault,
 	// if the state is not present, it needs to be loaded from other sources, potentially.
 	// For example, if the namespace has an associated chaincode, query the chaincode to retrieve the state
-	raw, err := rwSet.GetState(ctx, n.namespace(), id)
+	// FromStorage on every platform: a value the transaction itself writes at id
+	// is not the input.
+	raw, err := rwSet.GetState(ctx, n.namespace(), id, driver.FromStorage)
 	if err != nil {
 		return errors.Wrapf(err, "failed getting state [%s, %s]", n.namespace(), id)
 	}
 
 	// The state comes from the vault, so does its mapping: the transaction's
 	// write slot may hold the mapping of a value it writes at id.
-	mapping, err := n.storedMapping(ctx, n.namespace(), id, driver.FromBoth)
+	mapping, err := n.storedMapping(ctx, n.namespace(), id, driver.FromStorage)
 	if err != nil {
 		return errors.Wrapf(err, "failed getting mapping [%s, %s]", n.namespace(), id)
 	}
