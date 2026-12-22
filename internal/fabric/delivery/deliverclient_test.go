@@ -273,6 +273,7 @@ func TestDeliverWaitForResponse(t *testing.T) {
 
 		committed, _, _, err := DeliverWaitForResponse(ctx, eventCh, "tx1")
 		require.ErrorContains(t, err, "timed out waiting for committing txid [tx1]")
+		require.ErrorIs(t, err, context.DeadlineExceeded)
 		require.False(t, committed)
 	})
 }
