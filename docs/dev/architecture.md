@@ -419,6 +419,27 @@ remote view API is mounted by backends, one per transport;
 the backends are internal to the view module: an application configures them
 through `fsc.grpc`, `fsc.web` and `fsc.view.remote`.
 
+The picture shows where a node can be extended or configured on that path and
+on the P2P side; [The View SDK](../platform/view/view-sdk.md) shows the
+services behind them. Every backend hands its commands to a drain gate, which
+refuses them with `Unavailable` while the node drains (see
+[Shutdown](../platform/view/services/shutdown.md)), and then to the view
+service, which runs the policy checkers before the view manager runs the view.
+
+![A client reaches the gRPC listener (fsc.grpc) and the web listener (fsc.web).
+Both feed the remote view backends, grpc and web, that fsc.view.remote.backends
+lists. The backends pass commands to the drain gate, which refuses them while
+the node drains, then to the view service, which calls Check on the policy
+checkers (the signature and client check, then PolicyCheckersGroup) and hands
+the command to the view manager. The web listener also serves /healthz and
+/readyz; /readyz waits for, in order, draining, migrating, grpc server stopped,
+ReadinessGatesGroup and connection state. /metrics and /logspec are on the web
+listener unless fsc.metrics.address gives them a listener of their own. On the
+P2P side, the comm service talks to remote FSC nodes through the P2P host
+(websocket, libp2p, or another), which the host providers of
+HostProvidersGroup build for the type fsc.p2p.type
+names.](../imgs/node-extension-points.svg)
+
 **Restricting who calls which view.** Every command on the remote view API
 passes the `viewservice.PolicyChecker` the view SDK provides: the built-in
 signature and client check, then every checker in `viewsdk.PolicyCheckersGroup`.

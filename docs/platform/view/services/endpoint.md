@@ -11,13 +11,27 @@ to it.
 Every node has its own resolvers. There is no network-wide membership list:
 adding or removing a node means changing every node that talks to it.
 
+![The endpoint service holds the resolver index, in memory, and the binding
+store, persistent, which maps an ephemeral identity to a long-term identity.
+Read from core.yaml at every start, the own resolver (fsc.id, fsc.grpc.address,
+fsc.p2p.listenAddress), fsc.endpoint.resolvers, and the Fabric and Chaguar
+networks (endpoint.resolvers, own MSP identities) feed the resolver index, as
+does the application at runtime with AddResolver, UpdateResolver and
+RemoveResolver. The index answers three consumers: accepting or dialling a
+WebSocket TLS connection, by certificate; starting a responder for a first
+message, by sender peer ID; and opening a session to a party. Only opening a
+session also reads the binding store, for an ephemeral
+identity.](../../../imgs/endpoint-resolvers.svg)
+
 ## How a node learns about other nodes
 
 A node builds its resolvers on every start from its `core.yaml`:
 
 1. Its own resolver, named after the value of `fsc.id`, with the default
    identity, `fsc.grpc.address` as `View` address and `fsc.p2p.listenAddress`
-   as `P2P` address (a `0.0.0.0` host becomes `127.0.0.1`).
+   as `P2P` address (a `0.0.0.0` host becomes `127.0.0.1`). On websocket, the
+   host replaces that `P2P` address with the address it listens on when it
+   starts.
 2. One resolver for each entry of `fsc.endpoint.resolvers` (see
    [Configuration](../../../configuration.md)). An entry that reuses the name of
    an earlier entry, such as a replica of the same node, adds its identity to the
