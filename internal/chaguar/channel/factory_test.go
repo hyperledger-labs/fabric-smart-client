@@ -19,7 +19,6 @@ import (
 	cmock "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/delivery"
-	fmembership "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/membership"
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/network"
 	frwset "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rwset"
@@ -58,7 +57,7 @@ func TestNewFactory(t *testing.T) {
 	deliveryCtor := DeliveryConstructor(func(fdriver.FabricNetworkService, config.Network, string, delivery.Services, fdriver.Ledger, delivery.Vault, fdriver.BlockCallback) (network.DeliveryService, error) {
 		return nil, nil
 	})
-	membershipCtor := MembershipConstructor(func(string) fmembership.MembershipService { return nil })
+	membershipCtor := MembershipConstructor(func(string) MembershipService { return nil })
 
 	p := NewFactory(
 		eKVS, mKVS, etKVS,
@@ -226,7 +225,7 @@ func defaultTestProvider(
 		func(fdriver.FabricNetworkService, config.Network, string, delivery.Services, fdriver.Ledger, delivery.Vault, fdriver.BlockCallback) (network.DeliveryService, error) {
 			return d, nil
 		},
-		func(string) fmembership.MembershipService {
+		func(string) MembershipService {
 			return &stubMembershipService{}
 		},
 		&mockQueryServiceProvider{qs: qs},

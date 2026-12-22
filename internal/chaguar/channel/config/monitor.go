@@ -37,11 +37,9 @@ type QueryService interface {
 //
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/membership_service.go -fake-name MembershipService . MembershipService
 type MembershipService interface {
-	// Update updates the membership service with a new configuration envelope
-	Update(env *cb.Envelope) error
-
-	// OrdererConfig extracts orderer configuration from the current channel config
-	OrdererConfig(cs config.Network) (string, []*grpcconn.ConnectionConfig, error)
+	// UpdateWith validates the configuration envelope env, passes its orderer
+	// configuration to configure, and installs it only if configure succeeds.
+	UpdateWith(env *cb.Envelope, cs config.Network, configure func(consensusType string, orderers []*grpcconn.ConnectionConfig) error) error
 }
 
 // OrderingService defines the interface for updating ordering service configuration.
@@ -392,26 +390,23 @@ func lastConfigIndex(blk *cb.Block) (uint64, error) {
 }
 
 // applyConfigUpdate applies the configuration update to membership and ordering services
+// applyConfigUpdate validates envelope, configures the ordering service with its
+// orderer configuration, and installs it in the membership service only if both
+// succeed, so a refused update leaves both on the configuration in force and the
+// next poll tries it again.
 func (m *ChannelConfigMonitor) applyConfigUpdate(envelope *cb.Envelope) error {
-	// Update membership service
-	if err := m.membershipService.Update(envelope); err != nil {
-		return errors.Wrap(err, "failed to update membership service")
+	err := m.membershipService.UpdateWith(envelope, m.configService, func(consensusType string, orderers []*grpcconn.ConnectionConfig) error {
+		if err := m.orderingService.Configure(consensusType, orderers); err != nil {
+			return err
+		}
+		logger.Debugf("Ordering service updated for [%s:%s], consensus: %s, orderers: %d",
+			m.network, m.channel, consensusType, len(orderers))
+		return nil
+	})
+	if err != nil {
+		return errors.Wrap(err, "failed to apply config update")
 	}
 	logger.Debugf("Membership service updated for [%s:%s]", m.network, m.channel)
-
-	// Extract orderer configuration from membership service
-	consensusType, orderers, err := m.membershipService.OrdererConfig(m.configService)
-	if err != nil {
-		return errors.Wrap(err, "failed to extract orderer config")
-	}
-
-	// Update ordering service
-	if err := m.orderingService.Configure(consensusType, orderers); err != nil {
-		return errors.Wrap(err, "failed to update ordering service")
-	}
-	logger.Debugf("Ordering service updated for [%s:%s], consensus: %s, orderers: %d",
-		m.network, m.channel, consensusType, len(orderers))
-
 	return nil
 }
 

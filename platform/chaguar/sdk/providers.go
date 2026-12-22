@@ -21,7 +21,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/delivery"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fns"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/identity"
-	fmembership "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/membership"
 	fnetwork "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/network"
 	frwset "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rwset"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage"
@@ -139,7 +138,7 @@ func newChannelFactory(in struct {
 			)
 		},
 		// membership service
-		func(channelName string) fmembership.MembershipService {
+		func(channelName string) channel.MembershipService {
 			return membership.NewService(channelName)
 		},
 		in.QueryServiceProvider,

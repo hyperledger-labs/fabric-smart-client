@@ -541,6 +541,11 @@ type stubMembershipService struct {
 }
 
 func (*stubMembershipService) Update(*cb.Envelope) error { return nil }
+
+func (*stubMembershipService) UpdateWith(*cb.Envelope, config.Network, func(string, []*grpcconn.ConnectionConfig) error) error {
+	return nil
+}
+
 func (*stubMembershipService) OrdererConfig(config.Network) (string, []*grpcconn.ConnectionConfig, error) {
 	return "", nil, nil
 }
