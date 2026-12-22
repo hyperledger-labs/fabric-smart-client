@@ -1259,3 +1259,41 @@ func TestFailingOption(t *testing.T) {
 	require.ErrorContains(t, migrate.CreateSchema(t.Context(), nil, migrate.SQLite, "fsc", plain, bad), "lock timeout must not be negative")
 	require.Zero(t, plain.calls)
 }
+
+// TestSetProcessOptionsSerializes checks that concurrent SetProcessOptions calls run one
+// after the other, that calling restore more than once is a no-op, and that no options
+// remain set after both restore.
+func TestSetProcessOptionsSerializes(t *testing.T) { //nolint:paralleltest // mutates process-wide migrate options
+	r1 := migrate.SetProcessOptions(migrate.WithCheckOnly())
+
+	acquired := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		r2 := migrate.SetProcessOptions(migrate.WithContract())
+		close(acquired)
+		r2()
+	}()
+
+	select {
+	case <-acquired:
+		t.Fatal("second SetProcessOptions returned before the first restored")
+	case <-time.After(20 * time.Millisecond):
+	}
+
+	r1()
+	r1() // idempotent
+
+	select {
+	case <-done:
+	case <-time.After(waitTimeout):
+		t.Fatal("second SetProcessOptions did not complete after the first restored")
+	}
+
+	// Nothing is left set: a fresh store migrates instead of failing with ErrPending.
+	db, err := sql.Open("sqlite", ":memory:")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	s := &store{name: "s", steps: []migrate.Step{{Version: 1, Name: "init", SQL: []string{"CREATE TABLE s (id INT PRIMARY KEY)"}}}}
+	require.NoError(t, migrate.Migrate(t.Context(), db, migrate.SQLite, "fsc", s))
+}

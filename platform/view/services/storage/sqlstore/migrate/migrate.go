@@ -302,26 +302,36 @@ type options struct {
 type Option func(*options) error
 
 // processOptions apply before the options of every Migrate call; see
-// SetProcessOptions.
+// SetProcessOptions. processOptionsCallMu serializes SetProcessOptions callers
+// until restore runs; processOptionsMu guards reads and writes of processOptions.
 var (
-	processOptionsMu sync.Mutex
-	processOptions   []Option
+	processOptionsCallMu sync.Mutex
+	processOptionsMu     sync.Mutex
+	processOptions       []Option
 )
 
 // SetProcessOptions makes every Migrate call of this process apply opts before
-// its own options, until restore is called. It exists for node.Node.Migrate,
+// its own options, until restore is called. It holds a process-wide lock until
+// restore runs, so concurrent callers (and concurrent node.Node.Migrate calls
+// in one process) run one after the other and never see each other's options.
+// Calling restore more than once is a no-op. It exists for node.Node.Migrate,
 // which passes its options to the stores that the SDKs open in their Init while
 // it runs; a long-running node must not call it, since it affects every store
 // the process opens meanwhile.
 func SetProcessOptions(opts ...Option) (restore func()) {
+	processOptionsCallMu.Lock()
 	processOptionsMu.Lock()
-	defer processOptionsMu.Unlock()
 	old := processOptions
 	processOptions = opts
+	processOptionsMu.Unlock()
+	var once sync.Once
 	return func() {
-		processOptionsMu.Lock()
-		defer processOptionsMu.Unlock()
-		processOptions = old
+		once.Do(func() {
+			processOptionsMu.Lock()
+			processOptions = old
+			processOptionsMu.Unlock()
+			processOptionsCallMu.Unlock()
+		})
 	}
 }
 
