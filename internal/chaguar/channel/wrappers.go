@@ -15,7 +15,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/channel/config"
 	fconfig "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/delivery"
-	fmembership "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/membership"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/network"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/ordering"
 	frwset "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rwset"
@@ -59,11 +58,11 @@ type DeliveryConstructor func(
 	callback fdriver.BlockCallback,
 ) (network.DeliveryService, error)
 
-// MembershipService is the membership service of a channel: the shared contract,
-// and an update that installs a configuration only once the ordering service has
-// accepted it.
+// MembershipService is the membership service of a channel: its membership
+// queries, and an update that installs a configuration only once the ordering
+// service has accepted it.
 type MembershipService interface {
-	fmembership.MembershipService
+	fdriver.ChannelMembership
 	// UpdateWith validates env, passes its orderer configuration to configure, and
 	// installs it only if configure succeeds.
 	UpdateWith(env *cb.Envelope, cs fconfig.Network, configure func(consensusType string, orderers []*grpcconn.ConnectionConfig) error) error

@@ -389,7 +389,6 @@ func lastConfigIndex(blk *cb.Block) (uint64, error) {
 	return obm.GetLastConfig().GetIndex(), nil
 }
 
-// applyConfigUpdate applies the configuration update to membership and ordering services
 // applyConfigUpdate validates envelope, configures the ordering service with its
 // orderer configuration, and installs it in the membership service only if both
 // succeed, so a refused update leaves both on the configuration in force and the

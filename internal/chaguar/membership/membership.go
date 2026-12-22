@@ -37,7 +37,7 @@ var logger = logging.MustGetLogger()
 
 // Service answers membership questions about a channel from its current
 // configuration. The configuration is not available when the service is built;
-// it arrives with the first poll of the channel config monitor, via Update.
+// it arrives with the first poll of the channel config monitor, via UpdateWith.
 // Until one is in force every accessor reports driver.ErrNotInitialized, or,
 // once a configuration has arrived and failed validation,
 // driver.ErrConfigRejected.
