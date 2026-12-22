@@ -21,11 +21,11 @@ SPDX-License-Identifier: Apache-2.0
 //   - Ledger.GetTransactionByID returns an error wrapping ErrTxNotFound when the
 //     committer has no transaction with the ID.
 //   - Finality.IsFinal gives up when the notification service settles the
-//     transaction as Unknown without a verdict, after
+//     transaction as Unknown without a verdict, for instance after
 //     notificationService.requestTimeout or notificationService.listenerTTL, when
 //     the committer refuses the subscription, or when the manager stops, with an
-//     error wrapping ErrFinalityTimeout. A REJECTED_DUPLICATE_TX_ID
-//     verdict that the node did not check against its vault does not wrap
+//     error wrapping ErrFinalityTimeout. A REJECTED_DUPLICATE_TX_ID verdict that
+//     the node did not check against its vault does not wrap
 //     ErrTransactionInvalid.
 //   - A FinalityListener gets a ctx with a deadline; a listener added for a
 //     transaction the query service already reports as final runs on its own
