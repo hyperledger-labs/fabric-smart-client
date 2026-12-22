@@ -94,3 +94,28 @@ func TestHostFactoryRequiresMutualTLS(t *testing.T) {
 	_, err = newFactory(&mockConfig{certPath: filepath.Join(dir, "missing.crt")}).NewHost(t.Context())
 	require.ErrorContains(t, err, "failed to load identity")
 }
+
+type retiringStreamProvider struct {
+	noopStreamProvider
+	retired []driver.PeerID
+}
+
+func (p *retiringStreamProvider) Retire(peerID driver.PeerID) {
+	p.retired = append(p.retired, peerID)
+}
+
+// The comm layer retires a draining peer's connections through the host the factory returns,
+// so that host must reach the stream provider's Retire.
+func TestHostFactoryHostRetires(t *testing.T) {
+	t.Parallel()
+	cfg, _ := newTestNode(t, "alice")
+	sp := &retiringStreamProvider{}
+	h, err := websocket.NewHostFactory(cfg, &mockEndpointService{}, nil, sp).NewHost(t.Context())
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = h.Close() })
+
+	r, ok := h.(driver.RetiringHost)
+	require.True(t, ok, "host %T does not implement driver.RetiringHost", h)
+	r.Retire("bob")
+	require.Equal(t, []driver.PeerID{"bob"}, sp.retired)
+}
