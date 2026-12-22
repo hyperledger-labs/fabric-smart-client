@@ -78,7 +78,7 @@ func (t *Transaction) AppendParameter(p []byte) {
 }
 
 // SetParameterAt replaces the i-th argument of the chaincode function with p.
-// It fails if i is not less than the number of arguments.
+// It fails if there is no such argument.
 func (t *Transaction) SetParameterAt(i int, p []byte) error {
 	return t.Transaction.SetParameterAt(i, p)
 }

@@ -326,8 +326,8 @@ func (t *Transaction) AppendParameter(p []byte) {
 }
 
 func (t *Transaction) SetParameterAt(i int, p []byte) error {
-	if i >= len(t.TParameters) {
-		return errors.Errorf("invalid index, got [%d]>=[%d]", i, len(t.TParameters))
+	if i < 0 || i >= len(t.TParameters) {
+		return errors.Errorf("invalid index [%d], the transaction has [%d] parameters", i, len(t.TParameters))
 	}
 	t.TParameters[i] = p
 	return nil
