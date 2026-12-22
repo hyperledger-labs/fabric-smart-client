@@ -193,7 +193,10 @@ The committer's manager is the notification-stream manager wrapped in a
 subscribing. That is what makes registering for an _already final_ transaction
 report its status instead of `Unknown`: the notification stream reports each
 transaction once, so a subscription created after that point would never be
-answered.
+answered. The manager that `finality.ManagerProvider` returns skips that step: a
+listener added to it for a transaction that is already final can get `Unknown`
+once `requestTimeout` or `listenerTTL` passes. To get the status either way,
+register through the channel's committer, or ask the query service first.
 
 > [!WARNING]
 > `OnStatus` implementations MUST observe `ctx.Done()` and return
@@ -267,7 +270,8 @@ see [Listing states](#listing-states).
 The query service is configured under `fabric.<network>.queryService`, with the
 same endpoint and TLS settings as the notification service (see
 [endpoint TLS](configuration.md#endpoint-tls)). Its `requestTimeout` is the
-deadline of every query.
+deadline of each attempt; a query that fails with `Unavailable` is retried once,
+so it can take up to twice that.
 
 ## Several committers
 

@@ -288,8 +288,9 @@ func (t *Transaction) SetFromBytes(raw []byte) error {
 
 // SetFromEnvelopeBytes sets the transaction to the one in raw, a serialized Fabric
 // endorser-transaction envelope; on Chaguar this excludes the envelope
-// [Transaction.Envelope] returns. It fails if the proposal hash in the endorsed payload differs from the envelope's proposal
-// hash; it does not verify the endorsement signatures.
+// [Transaction.Envelope] returns. It fails if the proposal hash in the endorsed
+// payload differs from the envelope's proposal hash; it does not verify the
+// endorsement signatures.
 func (t *Transaction) SetFromEnvelopeBytes(raw []byte) error {
 	return t.tx.SetFromEnvelopeBytes(raw)
 }

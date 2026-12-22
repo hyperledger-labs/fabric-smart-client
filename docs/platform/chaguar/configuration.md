@@ -17,8 +17,9 @@ The Chaguar services are configured per network:
 
 Both committer services support endpoint-based gRPC connectivity and optional
 TLS or mutual TLS settings, plus a `requestTimeout` for outbound gRPC calls
-(default `30s`). For `queryService` it is the deadline of every query, so a zero
-or negative value falls back to `30s`.
+(default `30s`). For `queryService` it is the deadline of each attempt of a
+query, which is retried once after `Unavailable`; a zero or negative value falls
+back to `30s`.
 
 ### Endpoint TLS
 

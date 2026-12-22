@@ -23,10 +23,11 @@ import (
 //
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o ../../../../internal/chaguar/mock/grpc_client_provider.go --fake-name GRPCClientProvider . GRPCClientProvider
 type GRPCClientProvider interface {
-	// NotificationServiceClient returns a gRPC client connection for the specified network,
-	// avoiding skip, a connection it returned before, if another one is configured; a nil skip
-	// skips nothing. It picks among connections the provider dialled once and keeps, so a
-	// ledger calls it on every call.
+	// NotificationServiceClient returns a gRPC client connection for the specified network.
+	// skip is a connection it returned before, or nil. It returns the first connection,
+	// in configuration order, that is neither skip nor failing; when every connection is
+	// skip or failing, it returns the first one, which can be skip. It picks among
+	// connections the provider dialled once and keeps, so a ledger calls it on every call.
 	NotificationServiceClient(network string, skip *grpc.ClientConn) (*grpc.ClientConn, error)
 }
 
@@ -57,8 +58,8 @@ func (p *Provider) Ledger(network string) (driver.Ledger, error) {
 
 // buildLedger creates a new ledger instance for the specified network. On every call the
 // ledger picks one of the GRPCClientProvider's connections, which are dialled once and kept,
-// so it moves to another committer of the node's organization when the one it used becomes
-// unavailable, without opening a connection per call.
+// so it moves to another configured committer, if one is healthy, when the one it used
+// becomes unavailable, without opening a connection per call.
 func (p *Provider) buildLedger(network string) (driver.Ledger, error) {
 	// The first pick dials the network's endpoints, so a broken configuration fails the build
 	// rather than every call.

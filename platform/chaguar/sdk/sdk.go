@@ -116,9 +116,10 @@ func (m *Module) Init(_ context.Context, c *dig.Container) error {
 	)
 }
 
-// Start starts the Chaguar finality notifications, bound to ctx, which is cancelled when the
-// node stops. It runs before the Fabric module's PostStart, which starts the channels: a Chaguar
-// channel gets its finality manager when its committer starts.
+// Start makes ctx the base context of the Chaguar finality notifications; ctx is
+// cancelled when the node stops. Start opens no stream: a network's notification
+// stream opens when its finality Manager is first requested, normally by a channel's
+// committer as it starts in the Fabric module's PostStart.
 func (m *Module) Start(ctx context.Context, c *dig.Container) error {
 	if !m.enabled {
 		return nil

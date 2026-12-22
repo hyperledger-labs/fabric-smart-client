@@ -82,8 +82,9 @@ func NewResolvingListenerManager(inner finalityapi.Manager, resolver TxStatusRes
 }
 
 // AddFinalityListener implements [finalityapi.Manager]. If the transaction is already final,
-// listener is invoked with that status on a separate goroutine after this call returns,
-// and nothing is subscribed; otherwise listener is registered with the wrapped manager.
+// listener is invoked with that status on a separate goroutine, possibly before this
+// call returns, and nothing is subscribed; otherwise listener is registered with the
+// wrapped manager.
 //
 // Registering the same listener for the same txID twice is a no-op that reports success,
 // matching the wrapped manager: a second proxy would deliver the caller's callback twice
@@ -109,7 +110,7 @@ func (m *ResolvingListenerManager) AddFinalityListener(ctx context.Context, txID
 		// Off the caller's goroutine: a listener is entitled to block, and one that calls
 		// back into this manager would deadlock on mu. The Fabric driver is asynchronous
 		// here too -- its status poller invokes later, never inside registration.
-		// The listener runs after this call returns, so it keeps ctx's values but not its
+		// The listener can outlive this call, so it keeps ctx's values but not its
 		// cancellation.
 		go listener.OnStatus(context.WithoutCancel(ctx), txID, code, message)
 		return nil

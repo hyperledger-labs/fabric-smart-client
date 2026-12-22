@@ -26,9 +26,10 @@ const ComponentChaguarNotification = "chaguar_notification"
 
 // GRPCClientProvider provides gRPC client connections for a given network.
 type GRPCClientProvider interface {
-	// NotificationServiceClient returns a gRPC client connection for the specified network,
-	// avoiding skip, a connection it returned before, if another one is configured; a nil skip
-	// skips nothing.
+	// NotificationServiceClient returns a gRPC client connection for the specified network.
+	// skip is a connection it returned before, or nil. It returns the first connection,
+	// in configuration order, that is neither skip nor failing; when every connection is
+	// skip or failing, it returns the first one, which can be skip.
 	NotificationServiceClient(network string, skip *grpc.ClientConn) (*grpc.ClientConn, error)
 }
 
