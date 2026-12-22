@@ -17,10 +17,12 @@ import (
 
 	channelconfig "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/channel/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/channel/config/mock"
+	fconfig "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/protoutil"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 // configEnvelope returns a config transaction carrying sequence seq.
@@ -80,7 +82,7 @@ func startMonitor(t *testing.T, ledger channelconfig.Ledger, latest uint64) (app
 	var mu sync.Mutex
 	var updates []uint64
 	membership := &mock.MembershipService{}
-	membership.UpdateCalls(func(env *cb.Envelope) error {
+	membership.UpdateWithCalls(func(env *cb.Envelope, _ fconfig.Network, configure func(string, []*grpcconn.ConnectionConfig) error) error {
 		// Runs on the monitor goroutine, where require cannot stop the test.
 		payload, err := protoutil.UnmarshalPayload(env.Payload)
 		if err != nil {
@@ -95,7 +97,7 @@ func startMonitor(t *testing.T, ledger channelconfig.Ledger, latest uint64) (app
 		mu.Lock()
 		defer mu.Unlock()
 		updates = append(updates, cenv.GetConfig().GetSequence())
-		return nil
+		return configure("", nil)
 	})
 
 	monitor, err := channelconfig.NewChannelConfigMonitor(

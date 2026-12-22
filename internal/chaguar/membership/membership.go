@@ -37,7 +37,7 @@ var logger = logging.MustGetLogger()
 
 // Service answers membership questions about a channel from its current
 // configuration. The configuration is not available when the service is built;
-// it arrives with the first poll of the channel config monitor, via Update.
+// it arrives with the first poll of the channel config monitor, via UpdateWith.
 // Until one is in force every accessor reports driver.ErrNotInitialized, or,
 // once a configuration has arrived and failed validation,
 // driver.ErrConfigRejected.
@@ -91,6 +91,38 @@ func (s *Service) Update(env *cb.Envelope) error {
 	})
 	if err != nil {
 		return errors.Wrapf(err, "failed validating config for channel [%s]", s.channelID)
+	}
+
+	logger.Infof("updating channel [%s], done", s.channelID)
+	return nil
+}
+
+// UpdateWith validates env against the configuration in force, passes the
+// orderer configuration of the new one to configure, and installs the new
+// configuration only if configure succeeds. A refusal by configure is a refused
+// update like a failed validation: the configuration in force stays, and before
+// any configuration was accepted the accessors report driver.ErrConfigRejected.
+// configure runs while the configuration is locked and must not call back into
+// the Service.
+func (s *Service) UpdateWith(env *cb.Envelope, cs config.Network, configure func(consensusType string, orderers []*grpcconn.ConnectionConfig) error) error {
+	logger.Infof("updating channel [%s]", s.channelID)
+
+	err := s.config.Update(func(current channelconfig.Resources, loaded bool) (channelconfig.Resources, error) {
+		bundle, err := s.validateConfig(env, current, loaded)
+		if err != nil {
+			return nil, err
+		}
+		consensusType, orderers, err := ordererConfig(s.channelID, bundle, cs)
+		if err != nil {
+			return nil, errors.Wrap(err, "extract orderer config")
+		}
+		if err := configure(consensusType, orderers); err != nil {
+			return nil, errors.Wrap(err, "configure the ordering service")
+		}
+		return bundle, nil
+	})
+	if err != nil {
+		return errors.Wrapf(err, "failed applying config for channel [%s]", s.channelID)
 	}
 
 	logger.Infof("updating channel [%s], done", s.channelID)
@@ -260,10 +292,15 @@ func (s *Service) OrdererConfig(cs config.Network) (string, []*grpcconn.Connecti
 	if err != nil {
 		return "", nil, err
 	}
+	return ordererConfig(s.channelID, res, cs)
+}
 
+// ordererConfig returns the consensus type and broadcast endpoints of res, the
+// configuration of channel channelID.
+func ordererConfig(channelID string, res channelconfig.Resources, cs config.Network) (string, []*grpcconn.ConnectionConfig, error) {
 	oc, ok := res.OrdererConfig()
 	if !ok || oc.Organizations() == nil {
-		return "", nil, errors.Errorf("orderer config does not exist for channel [%s]", s.channelID)
+		return "", nil, errors.Errorf("orderer config does not exist for channel [%s]", channelID)
 	}
 
 	// Discovered trust anchors augment the network's configured pool rather than replacing

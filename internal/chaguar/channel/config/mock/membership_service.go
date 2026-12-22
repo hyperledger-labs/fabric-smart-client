@@ -15,26 +15,13 @@ import (
 )
 
 type MembershipService struct {
-	OrdererConfigStub        func(configa.Network) (string, []*grpcconn.ConnectionConfig, error)
-	ordererConfigMutex       sync.RWMutex
-	ordererConfigArgsForCall []MembershipServiceOrdererConfigArgs
-	ordererConfigReturns     struct {
-		result1 string
-		result2 []*grpcconn.ConnectionConfig
-		result3 error
-	}
-	ordererConfigReturnsOnCall map[int]struct {
-		result1 string
-		result2 []*grpcconn.ConnectionConfig
-		result3 error
-	}
-	UpdateStub        func(*common.Envelope) error
-	updateMutex       sync.RWMutex
-	updateArgsForCall []MembershipServiceUpdateArgs
-	updateReturns     struct {
+	UpdateWithStub        func(*common.Envelope, configa.Network, func(consensusType string, orderers []*grpcconn.ConnectionConfig) error) error
+	updateWithMutex       sync.RWMutex
+	updateWithArgsForCall []MembershipServiceUpdateWithArgs
+	updateWithReturns     struct {
 		result1 error
 	}
-	updateReturnsOnCall map[int]struct {
+	updateWithReturnsOnCall map[int]struct {
 		result1 error
 	}
 	invocations      map[string][][]interface{}
@@ -42,99 +29,23 @@ type MembershipService struct {
 	invocationsMutex sync.RWMutex
 }
 
-// MembershipServiceOrdererConfigArgs holds the arguments of one call to OrdererConfig.
-type MembershipServiceOrdererConfigArgs struct {
-	Arg1 configa.Network
-}
-
-// MembershipServiceUpdateArgs holds the arguments of one call to Update.
-type MembershipServiceUpdateArgs struct {
+// MembershipServiceUpdateWithArgs holds the arguments of one call to UpdateWith.
+type MembershipServiceUpdateWithArgs struct {
 	Arg1 *common.Envelope
+	Arg2 configa.Network
+	Arg3 func(consensusType string, orderers []*grpcconn.ConnectionConfig) error
 }
 
-func (fake *MembershipService) OrdererConfig(arg1 configa.Network) (string, []*grpcconn.ConnectionConfig, error) {
-	fake.ordererConfigMutex.Lock()
-	ret, specificReturn := fake.ordererConfigReturnsOnCall[len(fake.ordererConfigArgsForCall)]
-	fake.ordererConfigArgsForCall = append(fake.ordererConfigArgsForCall, MembershipServiceOrdererConfigArgs{arg1})
-	stub := fake.OrdererConfigStub
-	fakeReturns := fake.ordererConfigReturns
-	fake.recordInvocation("OrdererConfig", []interface{}{arg1})
-	fake.ordererConfigMutex.Unlock()
+func (fake *MembershipService) UpdateWith(arg1 *common.Envelope, arg2 configa.Network, arg3 func(consensusType string, orderers []*grpcconn.ConnectionConfig) error) error {
+	fake.updateWithMutex.Lock()
+	ret, specificReturn := fake.updateWithReturnsOnCall[len(fake.updateWithArgsForCall)]
+	fake.updateWithArgsForCall = append(fake.updateWithArgsForCall, MembershipServiceUpdateWithArgs{arg1, arg2, arg3})
+	stub := fake.UpdateWithStub
+	fakeReturns := fake.updateWithReturns
+	fake.recordInvocation("UpdateWith", []interface{}{arg1, arg2, arg3})
+	fake.updateWithMutex.Unlock()
 	if stub != nil {
-		return stub(arg1)
-	}
-	if specificReturn {
-		return ret.result1, ret.result2, ret.result3
-	}
-	return fakeReturns.result1, fakeReturns.result2, fakeReturns.result3
-}
-
-func (fake *MembershipService) OrdererConfigCallCount() int {
-	fake.ordererConfigMutex.RLock()
-	defer fake.ordererConfigMutex.RUnlock()
-	return len(fake.ordererConfigArgsForCall)
-}
-
-func (fake *MembershipService) OrdererConfigCalls(stub func(configa.Network) (string, []*grpcconn.ConnectionConfig, error)) {
-	fake.ordererConfigMutex.Lock()
-	defer fake.ordererConfigMutex.Unlock()
-	fake.OrdererConfigStub = stub
-}
-
-func (fake *MembershipService) OrdererConfigArgsForCall(i int) configa.Network {
-	fake.ordererConfigMutex.RLock()
-	defer fake.ordererConfigMutex.RUnlock()
-	argsForCall := fake.ordererConfigArgsForCall[i]
-	return argsForCall.Arg1
-}
-
-func (fake *MembershipService) OrdererConfigArgs() []MembershipServiceOrdererConfigArgs {
-	fake.ordererConfigMutex.RLock()
-	defer fake.ordererConfigMutex.RUnlock()
-	args := make([]MembershipServiceOrdererConfigArgs, len(fake.ordererConfigArgsForCall))
-	copy(args, fake.ordererConfigArgsForCall)
-	return args
-}
-
-func (fake *MembershipService) OrdererConfigReturns(result1 string, result2 []*grpcconn.ConnectionConfig, result3 error) {
-	fake.ordererConfigMutex.Lock()
-	defer fake.ordererConfigMutex.Unlock()
-	fake.OrdererConfigStub = nil
-	fake.ordererConfigReturns = struct {
-		result1 string
-		result2 []*grpcconn.ConnectionConfig
-		result3 error
-	}{result1, result2, result3}
-}
-
-func (fake *MembershipService) OrdererConfigReturnsOnCall(i int, result1 string, result2 []*grpcconn.ConnectionConfig, result3 error) {
-	fake.ordererConfigMutex.Lock()
-	defer fake.ordererConfigMutex.Unlock()
-	fake.OrdererConfigStub = nil
-	if fake.ordererConfigReturnsOnCall == nil {
-		fake.ordererConfigReturnsOnCall = make(map[int]struct {
-			result1 string
-			result2 []*grpcconn.ConnectionConfig
-			result3 error
-		})
-	}
-	fake.ordererConfigReturnsOnCall[i] = struct {
-		result1 string
-		result2 []*grpcconn.ConnectionConfig
-		result3 error
-	}{result1, result2, result3}
-}
-
-func (fake *MembershipService) Update(arg1 *common.Envelope) error {
-	fake.updateMutex.Lock()
-	ret, specificReturn := fake.updateReturnsOnCall[len(fake.updateArgsForCall)]
-	fake.updateArgsForCall = append(fake.updateArgsForCall, MembershipServiceUpdateArgs{arg1})
-	stub := fake.UpdateStub
-	fakeReturns := fake.updateReturns
-	fake.recordInvocation("Update", []interface{}{arg1})
-	fake.updateMutex.Unlock()
-	if stub != nil {
-		return stub(arg1)
+		return stub(arg1, arg2, arg3)
 	}
 	if specificReturn {
 		return ret.result1
@@ -142,52 +53,52 @@ func (fake *MembershipService) Update(arg1 *common.Envelope) error {
 	return fakeReturns.result1
 }
 
-func (fake *MembershipService) UpdateCallCount() int {
-	fake.updateMutex.RLock()
-	defer fake.updateMutex.RUnlock()
-	return len(fake.updateArgsForCall)
+func (fake *MembershipService) UpdateWithCallCount() int {
+	fake.updateWithMutex.RLock()
+	defer fake.updateWithMutex.RUnlock()
+	return len(fake.updateWithArgsForCall)
 }
 
-func (fake *MembershipService) UpdateCalls(stub func(*common.Envelope) error) {
-	fake.updateMutex.Lock()
-	defer fake.updateMutex.Unlock()
-	fake.UpdateStub = stub
+func (fake *MembershipService) UpdateWithCalls(stub func(*common.Envelope, configa.Network, func(consensusType string, orderers []*grpcconn.ConnectionConfig) error) error) {
+	fake.updateWithMutex.Lock()
+	defer fake.updateWithMutex.Unlock()
+	fake.UpdateWithStub = stub
 }
 
-func (fake *MembershipService) UpdateArgsForCall(i int) *common.Envelope {
-	fake.updateMutex.RLock()
-	defer fake.updateMutex.RUnlock()
-	argsForCall := fake.updateArgsForCall[i]
-	return argsForCall.Arg1
+func (fake *MembershipService) UpdateWithArgsForCall(i int) (*common.Envelope, configa.Network, func(consensusType string, orderers []*grpcconn.ConnectionConfig) error) {
+	fake.updateWithMutex.RLock()
+	defer fake.updateWithMutex.RUnlock()
+	argsForCall := fake.updateWithArgsForCall[i]
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
 }
 
-func (fake *MembershipService) UpdateArgs() []MembershipServiceUpdateArgs {
-	fake.updateMutex.RLock()
-	defer fake.updateMutex.RUnlock()
-	args := make([]MembershipServiceUpdateArgs, len(fake.updateArgsForCall))
-	copy(args, fake.updateArgsForCall)
+func (fake *MembershipService) UpdateWithArgs() []MembershipServiceUpdateWithArgs {
+	fake.updateWithMutex.RLock()
+	defer fake.updateWithMutex.RUnlock()
+	args := make([]MembershipServiceUpdateWithArgs, len(fake.updateWithArgsForCall))
+	copy(args, fake.updateWithArgsForCall)
 	return args
 }
 
-func (fake *MembershipService) UpdateReturns(result1 error) {
-	fake.updateMutex.Lock()
-	defer fake.updateMutex.Unlock()
-	fake.UpdateStub = nil
-	fake.updateReturns = struct {
+func (fake *MembershipService) UpdateWithReturns(result1 error) {
+	fake.updateWithMutex.Lock()
+	defer fake.updateWithMutex.Unlock()
+	fake.UpdateWithStub = nil
+	fake.updateWithReturns = struct {
 		result1 error
 	}{result1}
 }
 
-func (fake *MembershipService) UpdateReturnsOnCall(i int, result1 error) {
-	fake.updateMutex.Lock()
-	defer fake.updateMutex.Unlock()
-	fake.UpdateStub = nil
-	if fake.updateReturnsOnCall == nil {
-		fake.updateReturnsOnCall = make(map[int]struct {
+func (fake *MembershipService) UpdateWithReturnsOnCall(i int, result1 error) {
+	fake.updateWithMutex.Lock()
+	defer fake.updateWithMutex.Unlock()
+	fake.UpdateWithStub = nil
+	if fake.updateWithReturnsOnCall == nil {
+		fake.updateWithReturnsOnCall = make(map[int]struct {
 			result1 error
 		})
 	}
-	fake.updateReturnsOnCall[i] = struct {
+	fake.updateWithReturnsOnCall[i] = struct {
 		result1 error
 	}{result1}
 }

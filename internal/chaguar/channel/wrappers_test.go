@@ -24,7 +24,6 @@ import (
 	cmock "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
-	fmembership "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/membership"
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/ordering"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/peerclient"
@@ -537,12 +536,11 @@ func (m *mockQueryServiceProvider) Get(string) (queryservice.QueryService, error
 }
 
 type stubMembershipService struct {
-	fmembership.MembershipService
+	driver.ChannelMembership
 }
 
-func (*stubMembershipService) Update(*cb.Envelope) error { return nil }
-func (*stubMembershipService) OrdererConfig(config.Network) (string, []*grpcconn.ConnectionConfig, error) {
-	return "", nil, nil
+func (*stubMembershipService) UpdateWith(*cb.Envelope, config.Network, func(string, []*grpcconn.ConnectionConfig) error) error {
+	return nil
 }
 
 type stubFNS struct {

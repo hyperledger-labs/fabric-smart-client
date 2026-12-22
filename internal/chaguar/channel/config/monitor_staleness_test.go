@@ -86,8 +86,7 @@ func TestMonitorDetectsGenuinelyDifferentConfigViaSequenceEvenWhenVersionIsStale
 		return &queryservice.ConfigTransactionInfo{Envelope: envelopeB, Version: 1}, nil
 	})
 
-	membershipService.UpdateReturns(nil)
-	membershipService.OrdererConfigReturns("etcdraft", nil, nil)
+	acceptUpdates(membershipService, "etcdraft", nil)
 	orderingService.ConfigureReturns(nil)
 
 	monitor, err := channelconfig.NewChannelConfigMonitor(
@@ -100,7 +99,7 @@ func TestMonitorDetectsGenuinelyDifferentConfigViaSequenceEvenWhenVersionIsStale
 	require.NoError(t, err)
 
 	require.Eventually(t, func() bool {
-		return membershipService.UpdateCallCount() >= 2
+		return membershipService.UpdateWithCallCount() >= 2
 	}, 2*time.Second, 10*time.Millisecond, "the sequence-advanced envelopeB must be applied despite the stale reported Version")
 
 	err = monitor.Stop()
@@ -109,8 +108,9 @@ func TestMonitorDetectsGenuinelyDifferentConfigViaSequenceEvenWhenVersionIsStale
 	// The first update applied envelope A; a later one applied envelope B,
 	// proving the genuinely new content was detected via its embedded
 	// sequence number rather than being silently dropped.
-	require.Same(t, envelopeA, membershipService.UpdateArgsForCall(0))
-	appliedLast := membershipService.UpdateArgsForCall(membershipService.UpdateCallCount() - 1)
+	appliedFirst, _, _ := membershipService.UpdateWithArgsForCall(0)
+	require.Same(t, envelopeA, appliedFirst)
+	appliedLast, _, _ := membershipService.UpdateWithArgsForCall(membershipService.UpdateWithCallCount() - 1)
 	require.Same(t, envelopeB, appliedLast)
 }
 
@@ -137,8 +137,7 @@ func TestMonitorSkipsUpdateWhenNeitherVersionNorSequenceAdvanced(t *testing.T) {
 	envelopeA := configEnvelopeWithSequence(t, 1)
 
 	queryService.GetConfigTransactionReturns(&queryservice.ConfigTransactionInfo{Envelope: envelopeA, Version: 1}, nil)
-	membershipService.UpdateReturns(nil)
-	membershipService.OrdererConfigReturns("etcdraft", nil, nil)
+	acceptUpdates(membershipService, "etcdraft", nil)
 	orderingService.ConfigureReturns(nil)
 
 	monitor, err := channelconfig.NewChannelConfigMonitor(
@@ -159,5 +158,5 @@ func TestMonitorSkipsUpdateWhenNeitherVersionNorSequenceAdvanced(t *testing.T) {
 
 	// Despite many polls, the identical version/sequence must only ever be
 	// applied once.
-	require.Equal(t, 1, membershipService.UpdateCallCount())
+	require.Equal(t, 1, membershipService.UpdateWithCallCount())
 }

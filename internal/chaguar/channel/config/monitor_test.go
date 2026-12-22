@@ -26,6 +26,7 @@ import (
 	committerconfig "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/committer/config"
 	queryserviceimpl "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/committer/queryservice"
 	queryservicemock "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/committer/queryservice/mock"
+	fconfig "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/connstatetest"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
@@ -297,8 +298,7 @@ func TestConfigurationUpdate(t *testing.T) {
 			}, nil
 		})
 
-		membershipService.UpdateReturns(nil)
-		membershipService.OrdererConfigReturns("etcdraft", orderers, nil)
+		acceptUpdates(membershipService, "etcdraft", orderers)
 		orderingService.ConfigureReturns(nil)
 
 		monitor, err := channelconfig.NewChannelConfigMonitor(
@@ -320,8 +320,7 @@ func TestConfigurationUpdate(t *testing.T) {
 		// The monitor polls continuously, so we use GreaterOrEqual
 		require.GreaterOrEqual(t, queryService.GetConfigTransactionCallCount(), 2)
 		// Both version 1 and version 2 should trigger updates
-		require.Equal(t, 2, membershipService.UpdateCallCount())
-		require.Equal(t, 2, membershipService.OrdererConfigCallCount())
+		require.Equal(t, 2, membershipService.UpdateWithCallCount())
 		require.Equal(t, 2, orderingService.ConfigureCallCount())
 
 		// Verify correct parameters for the first call
@@ -333,6 +332,7 @@ func TestConfigurationUpdate(t *testing.T) {
 		t.Parallel()
 		queryService := &mock.QueryService{}
 		membershipService := &mock.MembershipService{}
+		acceptUpdates(membershipService, "", nil)
 		orderingService := &mock.OrderingService{}
 		configService := &fdrivermock.ConfigService{}
 
@@ -362,7 +362,7 @@ func TestConfigurationUpdate(t *testing.T) {
 		// Verify query was called and initial version triggered one update
 		require.Positive(t, queryService.GetConfigTransactionCallCount())
 		// The first time we see version 1, it's treated as new (0 -> 1), so one update
-		require.Equal(t, 1, membershipService.UpdateCallCount())
+		require.Equal(t, 1, membershipService.UpdateWithCallCount())
 		require.Equal(t, 1, orderingService.ConfigureCallCount())
 	})
 }
@@ -428,7 +428,7 @@ func TestErrorHandling(t *testing.T) {
 			Version:  2,
 		}, nil)
 
-		membershipService.UpdateReturns(errors.New("membership error"))
+		membershipService.UpdateWithReturns(errors.New("membership error"))
 
 		monitor, err := channelconfig.NewChannelConfigMonitor(
 			config, queryService, membershipService,
@@ -446,7 +446,7 @@ func TestErrorHandling(t *testing.T) {
 		require.NoError(t, err)
 
 		// Should have tried to update membership multiple times (with retries)
-		require.Greater(t, membershipService.UpdateCallCount(), 1)
+		require.Greater(t, membershipService.UpdateWithCallCount(), 1)
 	})
 
 	t.Run("nil config transaction info", func(t *testing.T) {
@@ -473,7 +473,7 @@ func TestErrorHandling(t *testing.T) {
 		require.NoError(t, err)
 
 		// Should not have called update services
-		require.Equal(t, 0, membershipService.UpdateCallCount())
+		require.Equal(t, 0, membershipService.UpdateWithCallCount())
 	})
 }
 
@@ -601,4 +601,12 @@ func testConn(tb testing.TB, target string) *grpc.ClientConn {
 	require.NoError(tb, err)
 	tb.Cleanup(func() { _ = cc.Close() })
 	return cc
+}
+
+// acceptUpdates makes m accept every update, passing consensusType and orderers
+// to the ordering step as the orderer configuration of the update.
+func acceptUpdates(m *mock.MembershipService, consensusType string, orderers []*grpcconn.ConnectionConfig) {
+	m.UpdateWithCalls(func(_ *cb.Envelope, _ fconfig.Network, configure func(string, []*grpcconn.ConnectionConfig) error) error {
+		return configure(consensusType, orderers)
+	})
 }

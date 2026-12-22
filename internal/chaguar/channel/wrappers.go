@@ -15,7 +15,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/channel/config"
 	fconfig "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/delivery"
-	fmembership "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/membership"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/network"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/ordering"
 	frwset "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rwset"
@@ -59,7 +58,18 @@ type DeliveryConstructor func(
 	callback fdriver.BlockCallback,
 ) (network.DeliveryService, error)
 
-type MembershipConstructor func(channelName string) fmembership.MembershipService
+// MembershipService is the membership service of a channel: its membership
+// queries, and an update that installs a configuration only once the ordering
+// service has accepted it.
+type MembershipService interface {
+	fdriver.ChannelMembership
+	// UpdateWith validates env, passes its orderer configuration to configure, and
+	// installs it only if configure succeeds.
+	UpdateWith(env *cb.Envelope, cs fconfig.Network, configure func(consensusType string, orderers []*grpcconn.ConnectionConfig) error) error
+}
+
+// MembershipConstructor builds the membership service of a channel.
+type MembershipConstructor func(channelName string) MembershipService
 
 const armaConsensusType = "arma"
 
@@ -160,7 +170,7 @@ func (*fakeVault) GetLastBlock(context.Context) (uint64, error) {
 }
 
 // newChannelConfigMonitor creates the channel configuration monitor without starting it.
-func newChannelConfigMonitor(nw fdriver.FabricNetworkService, cfg fconfig.Network, channel string, channelMembershipService fmembership.MembershipService, qsProvider queryservice.Provider, ledger fdriver.Ledger) (*config.ChannelConfigMonitor, error) {
+func newChannelConfigMonitor(nw fdriver.FabricNetworkService, cfg fconfig.Network, channel string, channelMembershipService MembershipService, qsProvider queryservice.Provider, ledger fdriver.Ledger) (*config.ChannelConfigMonitor, error) {
 	qs, err := qsProvider.Get(nw.Name())
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed to get query service for network [%s]", nw.Name())

@@ -25,10 +25,17 @@ check:
 1. calls `GetConfigTransaction` on the query service;
 2. compares the reported version, and the config sequence in the envelope's own
    content, with the last processed ones;
-3. if either is newer, calls `Update(envelope)` on the membership service,
-   extracts the orderer configuration with `OrdererConfig`, and passes the
-   consensus type and orderers to `Configure` on the ordering service;
+3. if either is newer, validates the envelope against the configuration the
+   membership service holds, passes the new configuration's consensus type and
+   orderers to `Configure` on the ordering service, and installs the new
+   configuration in the membership service only if `Configure` succeeds;
 4. records the new version and sequence.
+
+An update the ordering service refuses, such as one naming a consensus type
+that has no broadcaster, is therefore installed nowhere: both services keep the
+configuration in force, and the next check applies the update again. A channel
+whose first configuration is refused reports `driver.ErrConfigRejected` until
+one is accepted.
 
 The sequence check means a committer that reports a stale version cannot hide a
 configuration whose content has advanced. If the sequence cannot be read from

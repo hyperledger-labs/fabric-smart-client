@@ -26,6 +26,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/channel/config/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/membership"
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
 )
 
@@ -99,4 +100,45 @@ func TestMonitorCatchesUpThroughMembershipValidation(t *testing.T) {
 		seq, err := members.ConfigSequence()
 		return err == nil && seq == 2
 	}, 2*time.Second, 10*time.Millisecond, "the node never reaches config sequence 2")
+}
+
+// An update the ordering service refuses is not installed in the membership
+// service either, and a later poll applies it again, now to both.
+func TestMonitorRetriesAnUpdateTheOrderingServiceRefuses(t *testing.T) {
+	t.Parallel()
+	const channel = "testchannel"
+	conf := configtxgen.Load(configtxgen.SampleAppChannelEtcdRaftProfile, configtest.GetDevConfigDir())
+	genesisBlock := configtxgen.New(conf).GenesisBlockForChannel(channel)
+	genesis := cprotoutil.ExtractEnvelopeOrPanic(genesisBlock, 0)
+	payload, err := cprotoutil.UnmarshalPayload(genesis.Payload)
+	require.NoError(t, err)
+	genesisConfig, err := cprotoutil.UnmarshalConfigEnvelope(payload.Data)
+	require.NoError(t, err)
+
+	local, err := msp.LoadLocalMspDir(msp.DirLoadParameters{MspDir: configtest.GetDevMspDir(), MspName: "SampleOrg"})
+	require.NoError(t, err)
+	admin, err := local.GetDefaultSigningIdentity()
+	require.NoError(t, err)
+	first, _ := nextConfig(t, channel, genesisConfig.Config, admin, "3s")
+
+	queryService := &mock.QueryService{}
+	queryService.GetConfigTransactionReturnsOnCall(0, &queryservice.ConfigTransactionInfo{Envelope: genesis, Version: 0}, nil)
+	queryService.GetConfigTransactionReturns(&queryservice.ConfigTransactionInfo{Envelope: first, Version: 1}, nil)
+	ordering := &mock.OrderingService{}
+	// the genesis config is accepted, its successor refused once
+	ordering.ConfigureReturnsOnCall(1, errors.New("no broadcaster"))
+
+	members := membership.NewService(channel)
+	monitor, err := channelconfigmonitor.NewChannelConfigMonitor(
+		&channelconfigmonitor.Config{PollInterval: 10 * time.Millisecond, InitialRetryDelay: time.Millisecond, MaxRetryDelay: time.Millisecond},
+		queryService, members, ordering, ledgerOf(block(0, genesis), block(1, first)), &fdrivermock.ConfigService{}, "testnet", channel,
+	)
+	require.NoError(t, err)
+	require.NoError(t, monitor.Start(t.Context()))
+	t.Cleanup(func() { require.NoError(t, monitor.Stop()) })
+
+	require.Eventually(t, func() bool {
+		seq, err := members.ConfigSequence()
+		return err == nil && seq == 1 && ordering.ConfigureCallCount() >= 3
+	}, 2*time.Second, 10*time.Millisecond, "the refused update is never applied to both services")
 }

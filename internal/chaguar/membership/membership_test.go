@@ -303,6 +303,50 @@ func TestService_Update(t *testing.T) {
 	})
 }
 
+// UpdateWith installs a configuration only if configure accepts its orderer
+// configuration; a refusal leaves no configuration in force and is reported as
+// driver.ErrConfigRejected.
+func TestService_UpdateWith(t *testing.T) {
+	t.Parallel()
+	env := appChannelGenesisEnvelope(t, "testchannel")
+
+	t.Run("configure refuses", func(t *testing.T) {
+		t.Parallel()
+		s := NewService("testchannel")
+		var consensusType string
+		var orderers []*grpcconn.ConnectionConfig
+		err := s.UpdateWith(env, &mockConfigService{}, func(ct string, os []*grpcconn.ConnectionConfig) error {
+			consensusType, orderers = ct, os
+			return errors.New("no broadcaster")
+		})
+		require.ErrorContains(t, err, "no broadcaster")
+		require.Equal(t, "etcdraft", consensusType)
+		require.NotEmpty(t, orderers)
+		requireConfigNotLoaded(t, s)
+		_, err = s.ConfigSequence()
+		require.ErrorIs(t, err, fdriver.ErrConfigRejected)
+	})
+
+	t.Run("configure accepts", func(t *testing.T) {
+		t.Parallel()
+		s := NewService("testchannel")
+		require.NoError(t, s.UpdateWith(env, &mockConfigService{}, func(string, []*grpcconn.ConnectionConfig) error { return nil }))
+		requireConfigLoaded(t, s)
+	})
+
+	t.Run("invalid envelope", func(t *testing.T) {
+		t.Parallel()
+		s := NewService("testchannel")
+		called := false
+		err := s.UpdateWith(&cb.Envelope{Payload: []byte("not-a-proto")}, &mockConfigService{}, func(string, []*grpcconn.ConnectionConfig) error {
+			called = true
+			return nil
+		})
+		require.Error(t, err)
+		require.False(t, called)
+	})
+}
+
 func TestService_DryUpdate(t *testing.T) {
 	t.Parallel()
 	t.Run("invalid envelope payload returns error", func(t *testing.T) {
