@@ -94,7 +94,7 @@ func TestChannel(t *testing.T) {
 	require.Equal(t, 1, ch.ChaincodeManagerCallCount())
 }
 
-// A channel without a chaincode manager, as on a Chaguar network, has no chaincodes.
+// A channel without a chaincode manager has no chaincodes.
 func TestChannelChaincodeWithoutManager(t *testing.T) {
 	t.Parallel()
 	channel := NewChannel(&mockChannelSubscriber{}, &fdrivermock.FabricNetworkService{}, &fdrivermock.Channel{})

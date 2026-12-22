@@ -19,8 +19,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
-// On a channel without chaincodes, as on a Chaguar network, every chaincode view
-// fails with "chaincode not found" instead of panicking.
+// On a channel without chaincodes every chaincode view fails with "chaincode not
+// found" instead of panicking.
 func TestViewsOnChannelWithoutChaincodes(t *testing.T) {
 	t.Parallel()
 
