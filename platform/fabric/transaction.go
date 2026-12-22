@@ -374,7 +374,8 @@ func (t *Transaction) EndorseProposalResponseWithIdentity(ctx context.Context, i
 }
 
 // AppendProposalResponse adds response unless the transaction already has one of the same
-// endorser.
+// endorser. It returns an error if response endorses another transaction; see
+// [driver.Transaction.AppendProposalResponse].
 func (t *Transaction) AppendProposalResponse(response *ProposalResponse) error {
 	return t.tx.AppendProposalResponse(response.pr)
 }

@@ -79,6 +79,15 @@ func (p *ProposalResponse) Bytes() ([]byte, error) {
 	return raw, nil
 }
 
+// endorsesTx returns nil if r endorses the transaction with ID txID, that is,
+// if r's Response.Payload is txID, and an error otherwise.
+func endorsesTx(r *pb.ProposalResponse, txID string) error {
+	if string(r.GetResponse().GetPayload()) != txID {
+		return errors.Errorf("proposal response does not endorse transaction [%s]", txID)
+	}
+	return nil
+}
+
 // VerifyEndorsement checks that the endorser is an X.509 identity, that the
 // response carries exactly one endorsement per namespace, that each endorsement
 // claims the endorser's MSP, and that each signature verifies under the verifier

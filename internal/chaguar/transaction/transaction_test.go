@@ -372,6 +372,31 @@ func TestAppendProposalResponseDriverWrapper(t *testing.T) {
 	}
 }
 
+func TestAppendProposalResponseChecksTxID(t *testing.T) {
+	t.Parallel()
+
+	samePayload := []byte("same-rwset")
+	forTx1, err := NewProposalResponseFromResponse(&pb.ProposalResponse{
+		Payload:     samePayload,
+		Response:    &pb.Response{Status: 200, Payload: []byte("tx1")},
+		Endorsement: &pb.Endorsement{Endorser: []byte("endorser-1")},
+	})
+	require.NoError(t, err)
+	forTx2, err := NewProposalResponseFromResponse(&pb.ProposalResponse{
+		Payload:     samePayload,
+		Response:    &pb.Response{Status: 200, Payload: []byte("tx2")},
+		Endorsement: &pb.Endorsement{Endorser: []byte("endorser-1")},
+	})
+	require.NoError(t, err)
+
+	tx := &Transaction{TTxID: "tx1"}
+	require.ErrorContains(t, tx.AppendProposalResponse(forTx2), "does not endorse transaction [tx1]")
+	require.Empty(t, tx.TProposalResponses)
+
+	require.NoError(t, tx.AppendProposalResponse(forTx1))
+	require.Len(t, tx.TProposalResponses, 1)
+}
+
 func TestStoreTransientPersistsFieldMappings(t *testing.T) {
 	t.Parallel()
 

@@ -7,6 +7,8 @@ SPDX-License-Identifier: Apache-2.0
 package transaction
 
 import (
+	"bytes"
+
 	pb "github.com/hyperledger/fabric-protos-go-apiv2/peer"
 	"google.golang.org/protobuf/proto"
 
@@ -99,4 +101,17 @@ func (p *ProposalResponse) VerifyEndorsement(provider driver.VerifierProvider) e
 		return errors.Wrapf(err, "failed getting verifier for [%s]", endorser)
 	}
 	return v.Verify(append(p.Payload(), endorser...), p.EndorserSignature())
+}
+
+// endorsesProposal returns nil if r endorses the proposal whose hash is
+// proposalHash, and an error otherwise.
+func endorsesProposal(r *pb.ProposalResponse, proposalHash []byte) error {
+	prp, err := protoutil.UnmarshalProposalResponsePayload(r.GetPayload())
+	if err != nil {
+		return errors.Wrap(err, "failed unpacking proposal response")
+	}
+	if !bytes.Equal(prp.ProposalHash, proposalHash) {
+		return errors.New("proposal response does not endorse the signed proposal")
+	}
+	return nil
 }

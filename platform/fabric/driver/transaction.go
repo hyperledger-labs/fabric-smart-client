@@ -301,7 +301,11 @@ type Transaction interface {
 	// The transaction must have a signed proposal.
 	EndorseProposalResponseWithIdentity(ctx context.Context, identity view.Identity) error
 	// AppendProposalResponse adds response, a proposal response of the same driver,
-	// unless the transaction already has one of the same endorser.
+	// unless the transaction already has one of the same endorser. It returns an
+	// error if response endorses another transaction: on Fabric, if its proposal
+	// hash is not the hash of the transaction's signed proposal; on Chaguar, if its
+	// Response.Payload is not the transaction ID. Fabric skips the check while the
+	// transaction has no signed proposal, Chaguar while it has no ID.
 	AppendProposalResponse(response ProposalResponse) error
 	// ProposalResponses returns the proposal responses of the transaction.
 	ProposalResponses() ([]ProposalResponse, error)

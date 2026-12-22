@@ -225,12 +225,8 @@ func (t *Transaction) SetFromBytes(raw []byte) error {
 			return errors.Wrapf(err, "SetFromBytes: failed unpacking proposal [%s]", logging.SHA256Base64(raw))
 		}
 		for _, r := range t.TProposalResponses {
-			prp, err := protoutil.UnmarshalProposalResponsePayload(r.GetPayload())
-			if err != nil {
-				return errors.Wrap(err, "SetFromBytes: failed unpacking proposal response")
-			}
-			if !bytes.Equal(prp.ProposalHash, up.ProposalHash) {
-				return errors.New("SetFromBytes: proposal response does not endorse the signed proposal")
+			if err := endorsesProposal(r, up.ProposalHash); err != nil {
+				return errors.WithMessage(err, "SetFromBytes")
 			}
 		}
 		t.TTxID = up.TxID()
@@ -526,6 +522,11 @@ func (t *Transaction) AppendProposalResponse(response driver.ProposalResponse) e
 	pr, ok := response.(*ProposalResponse)
 	if !ok {
 		return errors.Errorf("unexpected proposal response type [%T]", response)
+	}
+	if sp := t.SignedProposal(); sp != nil {
+		if err := endorsesProposal(pr.pr, sp.ProposalHash()); err != nil {
+			return err
+		}
 	}
 	return t.recordProposalResponse(pr.pr)
 }

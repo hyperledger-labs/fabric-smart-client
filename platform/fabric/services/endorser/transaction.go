@@ -158,7 +158,8 @@ func (t *Transaction) ProposalResponse() ([]byte, error) {
 }
 
 // AppendProposalResponse adds response unless the transaction already has one
-// of the same endorser.
+// of the same endorser. It returns an error if response endorses another
+// transaction; see [driver.Transaction.AppendProposalResponse].
 func (t *Transaction) AppendProposalResponse(response *fabric.ProposalResponse) error {
 	return t.Transaction.AppendProposalResponse(response)
 }
