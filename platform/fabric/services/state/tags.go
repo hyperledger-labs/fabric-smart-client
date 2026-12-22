@@ -139,9 +139,32 @@ func (n *Namespace) storedMapping(ctx context.Context, namespace, key string, fr
 	return unmarshalMapping(meta[k])
 }
 
+// hashTaggedStruct returns the struct type v points to, if v is a pointer to a
+// struct with a field tagged state:"hash".
+func hashTaggedStruct(v any) (reflect.Type, bool) {
+	t := reflect.TypeOf(v)
+	if t == nil || t.Kind() != reflect.Pointer || t.Elem().Kind() != reflect.Struct {
+		return nil, false
+	}
+	t = t.Elem()
+	for field := range t.Fields() {
+		if field.Tag.Get("state") == "hash" {
+			return t, true
+		}
+	}
+	return nil, false
+}
+
+// marshalTags returns the state to encode in place of source and the preimages of
+// its hashed fields. A state with no state:"hash" field is returned as is; for one
+// with such fields, it returns a JSON copy of source with those fields replaced by
+// their hashes.
 func (*Namespace) marshalTags(_ *fabric.RWSet, source any) (any, map[string][]byte, error) {
+	t, ok := hashTaggedStruct(source)
+	if !ok {
+		return source, map[string][]byte{}, nil
+	}
 	// dest: source -> dest
-	t := reflect.TypeOf(source).Elem()
 	dest := reflect.New(t).Interface()
 	raw, err := json.Marshal(source)
 	if err != nil {
@@ -193,7 +216,10 @@ func (*Namespace) marshalTags(_ *fabric.RWSet, source any) (any, map[string][]by
 }
 
 func (*Namespace) unmarshalTags(_ *fabric.RWSet, source any, mapping map[string][]byte) error {
-	t := reflect.TypeOf(source).Elem()
+	t, ok := hashTaggedStruct(source)
+	if !ok {
+		return nil
+	}
 	v := reflect.ValueOf(source).Elem()
 	for i := 0; i < t.NumField(); i++ {
 		tag, ok := t.Field(i).Tag.Lookup("state")

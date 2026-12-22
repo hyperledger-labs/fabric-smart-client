@@ -179,7 +179,9 @@ func (n *Namespace) AddInputByLinearID(ctx context.Context, id string, state any
 }
 
 // AddOutput adds the passed state following the passed options.
-// This corresponds to a write entry in the RWSet
+// This corresponds to a write entry in the RWSet. The state is encoded with Bytes if it
+// is [Serializable], and as JSON otherwise; a state with fields tagged state:"hash" is
+// encoded from a JSON copy whose hashed fields hold their hashes.
 func (n *Namespace) AddOutput(ctx context.Context, st any, opts ...AddOutputOption) error {
 	var err error
 	rwSet, err := n.tx.RWSet(ctx)
@@ -201,13 +203,13 @@ func (n *Namespace) AddOutput(ctx context.Context, st any, opts ...AddOutputOpti
 		}
 	}
 
-	st, mapping, err := n.marshalTags(rwSet, st)
+	encoded, mapping, err := n.marshalTags(rwSet, st)
 	if err != nil {
 		return errors.Wrap(err, "failed parsing tags")
 	}
 
 	// Encode
-	raw, err := marshalState(st)
+	raw, err := marshalState(encoded)
 	if err != nil {
 		return err
 	}

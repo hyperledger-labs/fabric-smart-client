@@ -53,10 +53,10 @@ func (v *vault) GetState(ctx context.Context, namespace vstore.Namespace, id vst
 		return errors.Wrapf(state.ErrNotFound, "id [%s]", id)
 	}
 
-	if err := json.Unmarshal(value.Raw, out); err != nil {
-		return err
+	if s, ok := out.(state.State); ok {
+		return s.SetFromBytes(value.Raw)
 	}
-	return nil
+	return json.Unmarshal(value.Raw, out)
 }
 
 func (v *vault) GetStateCertification(ctx context.Context, namespace vstore.Namespace, key vstore.PKey) ([]byte, error) {

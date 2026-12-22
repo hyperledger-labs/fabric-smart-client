@@ -223,3 +223,19 @@ func TestProviderVault(t *testing.T) {
 		require.EqualError(t, err, "channel failed")
 	})
 }
+
+// fromBytesState decodes itself with SetFromBytes, which is not JSON.
+type fromBytesState struct{ raw string }
+
+func (s *fromBytesState) SetFromBytes(raw []byte) error { s.raw = string(raw); return nil }
+
+// GetState decodes a state.State with SetFromBytes instead of JSON.
+func TestVaultGetStateUsesSetFromBytes(t *testing.T) {
+	t.Parallel()
+	qe := &fakeQueryExecutor{read: &driver.VaultRead{Raw: []byte("not json")}}
+	v := &vault{vaultStore: &fakeDriverVault{qe: qe}}
+
+	out := &fromBytesState{}
+	require.NoError(t, v.GetState(t.Context(), "ns", "k", out))
+	require.Equal(t, "not json", out.raw)
+}
