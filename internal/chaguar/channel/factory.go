@@ -121,7 +121,7 @@ func (f *factory) NewChannel(_ context.Context, nw driver.FabricNetworkService, 
 		}, nil),
 	}
 
-	monitor, err := newChannelConfigMonitor(nw, cfg, channelName, channelMembershipService, f.queryServiceProvider)
+	monitor, err := newChannelConfigMonitor(nw, cfg, channelName, channelMembershipService, f.queryServiceProvider, ledger)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed creating channel config monitor for channel [%s]", channelName)
 	}

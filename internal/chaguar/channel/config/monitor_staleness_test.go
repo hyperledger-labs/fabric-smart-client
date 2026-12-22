@@ -92,7 +92,7 @@ func TestMonitorDetectsGenuinelyDifferentConfigViaSequenceEvenWhenVersionIsStale
 
 	monitor, err := channelconfig.NewChannelConfigMonitor(
 		config, queryService, membershipService,
-		orderingService, configService, "testnet", "mychannel",
+		orderingService, &mock.Ledger{}, configService, "testnet", "mychannel",
 	)
 	require.NoError(t, err)
 
@@ -143,7 +143,7 @@ func TestMonitorSkipsUpdateWhenNeitherVersionNorSequenceAdvanced(t *testing.T) {
 
 	monitor, err := channelconfig.NewChannelConfigMonitor(
 		config, queryService, membershipService,
-		orderingService, configService, "testnet", "mychannel",
+		orderingService, &mock.Ledger{}, configService, "testnet", "mychannel",
 	)
 	require.NoError(t, err)
 

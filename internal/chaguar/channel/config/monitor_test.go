@@ -45,6 +45,7 @@ func TestNewChannelConfigMonitor(t *testing.T) {
 	queryService := &mock.QueryService{}
 	membershipService := &mock.MembershipService{}
 	orderingService := &mock.OrderingService{}
+	ledger := &mock.Ledger{}
 	configService := &fdrivermock.ConfigService{}
 
 	t.Run("successful creation", func(t *testing.T) {
@@ -54,6 +55,7 @@ func TestNewChannelConfigMonitor(t *testing.T) {
 			queryService,
 			membershipService,
 			orderingService,
+			ledger,
 			configService,
 			"testnet",
 			"mychannel",
@@ -70,6 +72,7 @@ func TestNewChannelConfigMonitor(t *testing.T) {
 			queryService,
 			membershipService,
 			orderingService,
+			ledger,
 			configService,
 			"testnet",
 			"mychannel",
@@ -86,6 +89,7 @@ func TestNewChannelConfigMonitor(t *testing.T) {
 			nil,
 			membershipService,
 			orderingService,
+			ledger,
 			configService,
 			"testnet",
 			"mychannel",
@@ -102,6 +106,7 @@ func TestNewChannelConfigMonitor(t *testing.T) {
 			queryService,
 			nil,
 			orderingService,
+			ledger,
 			configService,
 			"testnet",
 			"mychannel",
@@ -118,6 +123,7 @@ func TestNewChannelConfigMonitor(t *testing.T) {
 			queryService,
 			membershipService,
 			nil,
+			ledger,
 			configService,
 			"testnet",
 			"mychannel",
@@ -127,6 +133,15 @@ func TestNewChannelConfigMonitor(t *testing.T) {
 		require.Contains(t, err.Error(), "orderingService cannot be nil")
 	})
 
+	t.Run("nil ledger", func(t *testing.T) {
+		t.Parallel()
+		monitor, err := channelconfig.NewChannelConfigMonitor(
+			config, queryService, membershipService, orderingService, nil, configService, "testnet", "mychannel",
+		)
+		require.ErrorContains(t, err, "ledger cannot be nil")
+		require.Nil(t, monitor)
+	})
+
 	t.Run("nil config service", func(t *testing.T) {
 		t.Parallel()
 		monitor, err := channelconfig.NewChannelConfigMonitor(
@@ -134,6 +149,7 @@ func TestNewChannelConfigMonitor(t *testing.T) {
 			queryService,
 			membershipService,
 			orderingService,
+			ledger,
 			nil,
 			"testnet",
 			"mychannel",
@@ -150,6 +166,7 @@ func TestNewChannelConfigMonitor(t *testing.T) {
 			queryService,
 			membershipService,
 			orderingService,
+			ledger,
 			configService,
 			"testnet",
 			"",
@@ -183,7 +200,7 @@ func TestServiceLifecycle(t *testing.T) {
 		t.Parallel()
 		monitor, err := channelconfig.NewChannelConfigMonitor(
 			config, queryService, membershipService,
-			orderingService, configService, "testnet", "mychannel",
+			orderingService, &mock.Ledger{}, configService, "testnet", "mychannel",
 		)
 		require.NoError(t, err)
 
@@ -208,7 +225,7 @@ func TestServiceLifecycle(t *testing.T) {
 		t.Parallel()
 		monitor, err := channelconfig.NewChannelConfigMonitor(
 			config, queryService, membershipService,
-			orderingService, configService, "testnet", "mychannel",
+			orderingService, &mock.Ledger{}, configService, "testnet", "mychannel",
 		)
 		require.NoError(t, err)
 
@@ -228,7 +245,7 @@ func TestServiceLifecycle(t *testing.T) {
 		t.Parallel()
 		monitor, err := channelconfig.NewChannelConfigMonitor(
 			config, queryService, membershipService,
-			orderingService, configService, "testnet", "mychannel",
+			orderingService, &mock.Ledger{}, configService, "testnet", "mychannel",
 		)
 		require.NoError(t, err)
 
@@ -286,7 +303,7 @@ func TestConfigurationUpdate(t *testing.T) {
 
 		monitor, err := channelconfig.NewChannelConfigMonitor(
 			config, queryService, membershipService,
-			orderingService, configService, "testnet", "mychannel",
+			orderingService, &mock.Ledger{}, configService, "testnet", "mychannel",
 		)
 		require.NoError(t, err)
 
@@ -329,7 +346,7 @@ func TestConfigurationUpdate(t *testing.T) {
 
 		monitor, err := channelconfig.NewChannelConfigMonitor(
 			config, queryService, membershipService,
-			orderingService, configService, "testnet", "mychannel",
+			orderingService, &mock.Ledger{}, configService, "testnet", "mychannel",
 		)
 		require.NoError(t, err)
 
@@ -381,7 +398,7 @@ func TestErrorHandling(t *testing.T) {
 
 		monitor, err := channelconfig.NewChannelConfigMonitor(
 			config, queryService, membershipService,
-			orderingService, configService, "testnet", "mychannel",
+			orderingService, &mock.Ledger{}, configService, "testnet", "mychannel",
 		)
 		require.NoError(t, err)
 
@@ -415,7 +432,7 @@ func TestErrorHandling(t *testing.T) {
 
 		monitor, err := channelconfig.NewChannelConfigMonitor(
 			config, queryService, membershipService,
-			orderingService, configService, "testnet", "mychannel",
+			orderingService, &mock.Ledger{}, configService, "testnet", "mychannel",
 		)
 		require.NoError(t, err)
 
@@ -443,7 +460,7 @@ func TestErrorHandling(t *testing.T) {
 
 		monitor, err := channelconfig.NewChannelConfigMonitor(
 			config, queryService, membershipService,
-			orderingService, configService, "testnet", "mychannel",
+			orderingService, &mock.Ledger{}, configService, "testnet", "mychannel",
 		)
 		require.NoError(t, err)
 
@@ -483,7 +500,7 @@ func TestContextCancellation(t *testing.T) {
 		t.Parallel()
 		monitor, err := channelconfig.NewChannelConfigMonitor(
 			config, queryService, membershipService,
-			orderingService, configService, "testnet", "mychannel",
+			orderingService, &mock.Ledger{}, configService, "testnet", "mychannel",
 		)
 		require.NoError(t, err)
 
@@ -524,7 +541,7 @@ func TestStopCancelsTheQueryInFlight(t *testing.T) { //nolint:paralleltest // sw
 		MaxRetries:        2,
 		InitialRetryDelay: time.Millisecond,
 		MaxRetryDelay:     time.Millisecond,
-	}, queryService, &mock.MembershipService{}, &mock.OrderingService{}, &fdrivermock.ConfigService{}, "testnet", "mychannel")
+	}, queryService, &mock.MembershipService{}, &mock.OrderingService{}, &mock.Ledger{}, &fdrivermock.ConfigService{}, "testnet", "mychannel")
 	require.NoError(t, err)
 	require.NoError(t, monitor.Start(t.Context()))
 
@@ -565,7 +582,7 @@ func TestQueryService_MonitorReportsConnected(t *testing.T) {
 		MaxRetries:        2,
 		InitialRetryDelay: 10 * time.Millisecond,
 		MaxRetryDelay:     10 * time.Millisecond,
-	}, qs, &mock.MembershipService{}, &mock.OrderingService{}, &fdrivermock.ConfigService{}, "testnet", "mychannel")
+	}, qs, &mock.MembershipService{}, &mock.OrderingService{}, &mock.Ledger{}, &fdrivermock.ConfigService{}, "testnet", "mychannel")
 	require.NoError(t, err)
 	require.NoError(t, monitor.Start(t.Context()))
 	t.Cleanup(func() { _ = monitor.Stop() })

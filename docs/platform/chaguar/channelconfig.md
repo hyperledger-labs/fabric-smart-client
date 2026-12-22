@@ -34,6 +34,20 @@ The sequence check means a committer that reports a stale version cannot hide a
 configuration whose content has advanced. If the sequence cannot be read from
 the envelope, the monitor logs a warning and relies on the version alone.
 
+The membership service accepts a configuration only if its sequence is one
+higher than the one in force, because it checks the update against the
+configuration it replaces. The query service returns only the latest
+configuration, so when two or more updates commit between two checks, the
+monitor reads the ones in between from the committer's blocks. Every block
+records which block holds the configuration in force at that point. The monitor
+follows these records back from the newest block and applies the configurations
+it finds, oldest first. If the blocks do not yet reach the configuration the
+query service reported, the monitor applies the ones it found and the check
+fails, to be retried like any other. Configurations newer than the one the query
+service reported are left for the check that sees them reported. One check
+reads at most 100 missed configurations; a node further behind than that
+reports an error and loads the latest configuration when it restarts.
+
 A check that fails (query service unavailable, an empty configuration
 transaction, a failed membership or ordering update) is retried with exponential
 backoff: the first retry waits `initialRetryDelay`, each later one doubles the

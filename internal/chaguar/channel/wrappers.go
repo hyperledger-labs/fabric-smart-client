@@ -160,7 +160,7 @@ func (*fakeVault) GetLastBlock(context.Context) (uint64, error) {
 }
 
 // newChannelConfigMonitor creates the channel configuration monitor without starting it.
-func newChannelConfigMonitor(nw fdriver.FabricNetworkService, cfg fconfig.Network, channel string, channelMembershipService fmembership.MembershipService, qsProvider queryservice.Provider) (*config.ChannelConfigMonitor, error) {
+func newChannelConfigMonitor(nw fdriver.FabricNetworkService, cfg fconfig.Network, channel string, channelMembershipService fmembership.MembershipService, qsProvider queryservice.Provider, ledger fdriver.Ledger) (*config.ChannelConfigMonitor, error) {
 	qs, err := qsProvider.Get(nw.Name())
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed to get query service for network [%s]", nw.Name())
@@ -169,6 +169,10 @@ func newChannelConfigMonitor(nw fdriver.FabricNetworkService, cfg fconfig.Networ
 	monitorConfig, err := config.NewConfig(cfg)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed to create channel config monitor config for channel [%s]", channel)
+	}
+
+	if ledger == nil {
+		return nil, errors.Errorf("no ledger for channel [%s]", channel)
 	}
 
 	// Create adapters for the interfaces
@@ -180,6 +184,7 @@ func newChannelConfigMonitor(nw fdriver.FabricNetworkService, cfg fconfig.Networ
 		qs,
 		channelMembershipService,
 		orderingServiceAdapter,
+		&ledgerAdapter{ledger: ledger},
 		cfg,
 		nw.Name(),
 		channel,
@@ -189,6 +194,37 @@ func newChannelConfigMonitor(nw fdriver.FabricNetworkService, cfg fconfig.Networ
 	}
 
 	return monitor, nil
+}
+
+// ledgerAdapter adapts fdriver.Ledger to config.Ledger. The monitor needs a
+// block's metadata, which fdriver.Block does not expose; the Chaguar ledger's
+// blocks carry the protobuf block and so expose its getters.
+type ledgerAdapter struct {
+	ledger fdriver.Ledger
+}
+
+func (a *ledgerAdapter) Height(ctx context.Context) (uint64, error) {
+	info, err := a.ledger.GetLedgerInfo(ctx)
+	if err != nil {
+		return 0, err
+	}
+	return info.Height, nil
+}
+
+func (a *ledgerAdapter) GetBlockByNumber(ctx context.Context, number uint64) (*cb.Block, error) {
+	b, err := a.ledger.GetBlockByNumber(ctx, number)
+	if err != nil {
+		return nil, err
+	}
+	pb, ok := b.(interface {
+		GetHeader() *cb.BlockHeader
+		GetData() *cb.BlockData
+		GetMetadata() *cb.BlockMetadata
+	})
+	if !ok {
+		return nil, errors.Errorf("block [%d] of type [%T] does not expose its protobuf content", number, b)
+	}
+	return &cb.Block{Header: pb.GetHeader(), Data: pb.GetData(), Metadata: pb.GetMetadata()}, nil
 }
 
 // orderingServiceAdapter adapts fdriver.Ordering to config.OrderingService
