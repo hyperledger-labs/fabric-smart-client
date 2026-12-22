@@ -1149,11 +1149,16 @@ func TestParallelCollectEndorsementsOnProposalView_SendsEnvelope(t *testing.T) {
 	t.Parallel()
 	f := newParallelEndorsementFixture(nil)
 	sessions := map[string]*vmock.Session{"bob": {}, "carol": {}}
-	for _, s := range sessions {
+	for party, s := range sessions {
+		payload, err := json.Marshal(&response{ProposalResponses: [][]byte{[]byte(party)}})
+		require.NoError(t, err)
 		ch := make(chan *view.Message, 1)
-		ch <- &view.Message{Payload: []byte(`{}`)}
+		ch <- &view.Message{Payload: payload}
 		s.ReceiveReturns(ch)
 	}
+	responsesByBytes(f.tm, map[string]*fdrivermock.ProposalResponse{
+		"bob": validResponse("bob", "results"), "carol": validResponse("carol", "results"),
+	})
 	f.ctx.GetSessionCalls(func(_ view.View, party view.Identity, _ ...view.View) (view.Session, error) {
 		return sessions[string(party)], nil
 	})
@@ -1308,3 +1313,138 @@ func TestParallelCollectEndorsementsOnProposalView_DecodesProto(t *testing.T) {
 
 // The timeout builder chains and ends in a view, as Panurus uses it.
 var _ view.View = NewParallelCollectEndorsementsOnProposalView(nil).WithTimeout(time.Second)
+
+// responsesByBytes has tm parse each raw response into the proposal response mapped to it.
+func responsesByBytes(tm *fdrivermock.TransactionManager, prs map[string]*fdrivermock.ProposalResponse) {
+	tm.NewProposalResponseFromBytesCalls(func(raw []byte) (driver.ProposalResponse, error) {
+		return prs[string(raw)], nil
+	})
+}
+
+func validResponse(endorser, results string) *fdrivermock.ProposalResponse {
+	pr := &fdrivermock.ProposalResponse{}
+	pr.EndorserReturns([]byte(endorser))
+	pr.ResultsReturns([]byte(results))
+	return pr
+}
+
+// TestCollectViews_RejectUnboundAmongBound checks that both views reject a reply in which
+// the party's own endorsement comes with one of an identity neither the party nor bound to
+// it, and that they append none of the reply's endorsements, whatever the order.
+func TestCollectViews_RejectUnboundAmongBound(t *testing.T) {
+	t.Parallel()
+	for _, order := range [][][]byte{{[]byte("own"), []byte("other")}, {[]byte("other"), []byte("own")}} {
+		t.Run("sequential/"+string(order[0])+"-first", func(t *testing.T) {
+			t.Parallel()
+			f := newCollectFixture(t)
+			responsesByBytes(f.tm, map[string]*fdrivermock.ProposalResponse{
+				"own": validResponse("bob", "results"), "other": validResponse("carol", "results"),
+			})
+			f.reply(t, order...)
+
+			_, err := f.view.Call(f.ctx)
+			require.ErrorContains(t, err, "invalid endorsement, expected one signed by")
+			require.Zero(t, f.tx.AppendProposalResponseCallCount())
+		})
+		t.Run("parallel/"+string(order[0])+"-first", func(t *testing.T) {
+			t.Parallel()
+			endpointService, err := endpoint.NewService(&vmock.BindingStore{})
+			require.NoError(t, err)
+			f := newParallelEndorsementFixture(endpointService)
+			f.answerWith(t, []byte("bob"), order...)
+			responsesByBytes(f.tm, map[string]*fdrivermock.ProposalResponse{
+				"own": validResponse("bob", "results"), "other": validResponse("carol", "results"),
+			})
+
+			_, err = NewParallelCollectEndorsementsOnProposalView(f.ft, []byte("bob")).WithTimeout(time.Second).Call(f.ctx)
+			require.ErrorContains(t, err, "invalid endorsement, expected one signed by")
+			require.Zero(t, f.tx.AppendProposalResponseCallCount())
+		})
+	}
+}
+
+// TestParallelCollectEndorsementsOnProposalView_UsesVerifierProviders checks that an
+// endorsement only a provider added with AppendVerifierProvider verifies is accepted.
+func TestParallelCollectEndorsementsOnProposalView_UsesVerifierProviders(t *testing.T) {
+	t.Parallel()
+	f := newParallelEndorsementFixture(nil)
+	extra := &fdrivermock.VerifierProvider{}
+	f.ft.AppendVerifierProvider(extra)
+	pr := f.answerWith(t, []byte("bob"), []byte("resp"))
+	pr.VerifyEndorsementCalls(func(p driver.VerifierProvider) error {
+		if p == extra {
+			return nil
+		}
+		return errors.New("unknown to the channel MSP")
+	})
+
+	_, err := NewParallelCollectEndorsementsOnProposalView(f.ft, []byte("bob")).WithTimeout(time.Second).Call(f.ctx)
+	require.NoError(t, err)
+	require.Equal(t, 1, f.tx.AppendProposalResponseCallCount())
+}
+
+// TestParallelCollectEndorsementsOnProposalView_RejectsEmptyAnswer checks that a party that
+// answers with no endorsement fails the view, as it does the sequential one.
+func TestParallelCollectEndorsementsOnProposalView_RejectsEmptyAnswer(t *testing.T) {
+	t.Parallel()
+	f := newParallelEndorsementFixture(nil)
+	f.answerWith(t, []byte("bob"))
+
+	_, err := NewParallelCollectEndorsementsOnProposalView(f.ft, []byte("bob")).WithTimeout(time.Second).Call(f.ctx)
+	require.ErrorContains(t, err, "invalid endorsement, expected one signed by")
+}
+
+// TestParallelCollectEndorsementsOnProposalView_RejectsDifferentResults checks that the
+// endorsements of all parties must carry the same results.
+func TestParallelCollectEndorsementsOnProposalView_RejectsDifferentResults(t *testing.T) {
+	t.Parallel()
+	f := newParallelEndorsementFixture(nil)
+	f.answerWith(t, []byte("bob"), []byte("own"), []byte("own2"))
+	responsesByBytes(f.tm, map[string]*fdrivermock.ProposalResponse{
+		"own": validResponse("bob", "results"), "own2": validResponse("bob", "other"),
+	})
+
+	_, err := NewParallelCollectEndorsementsOnProposalView(f.ft, []byte("bob")).WithTimeout(time.Second).Call(f.ctx)
+	require.ErrorContains(t, err, "received different results")
+	require.Zero(t, f.tx.AppendProposalResponseCallCount())
+}
+
+// TestParallelCollectEndorsementsOnProposalView_RejectsDifferentResultsAcrossParties checks
+// that a party whose results differ from those of the party answering first fails the view.
+func TestParallelCollectEndorsementsOnProposalView_RejectsDifferentResultsAcrossParties(t *testing.T) {
+	t.Parallel()
+	f := newParallelEndorsementFixture(nil)
+	sessions := map[string]*vmock.Session{"bob": {}, "carol": {}}
+	for party, s := range sessions {
+		payload, err := json.Marshal(&response{ProposalResponses: [][]byte{[]byte(party)}})
+		require.NoError(t, err)
+		ch := make(chan *view.Message, 1)
+		ch <- &view.Message{Payload: payload}
+		s.ReceiveReturns(ch)
+	}
+	f.ctx.GetSessionCalls(func(_ view.View, party view.Identity, _ ...view.View) (view.Session, error) {
+		return sessions[string(party)], nil
+	})
+	responsesByBytes(f.tm, map[string]*fdrivermock.ProposalResponse{
+		"bob": validResponse("bob", "results"), "carol": validResponse("carol", "other"),
+	})
+
+	_, err := NewParallelCollectEndorsementsOnProposalView(f.ft, []byte("bob"), []byte("carol")).WithTimeout(time.Second).Call(f.ctx)
+	require.ErrorContains(t, err, "received different results")
+	require.Equal(t, 1, f.tx.AppendProposalResponseCallCount(), "only the first answer is appended")
+}
+
+// TestCollectEndorsementsView_RejectsResultsWhenOwnAreEmpty checks that an empty read-write
+// set of the initiator is still the results a party's endorsement must carry.
+func TestCollectEndorsementsView_RejectsResultsWhenOwnAreEmpty(t *testing.T) {
+	t.Parallel()
+	f := newCollectFixture(t)
+	empty := &fdrivermock.RWSet{}
+	f.tx.GetRWSetReturns(empty, nil)
+	f.tm.NewProposalResponseFromBytesReturns(validResponse("bob", "results"), nil)
+	f.reply(t, []byte("resp"))
+
+	_, err := f.view.Call(f.ctx)
+	require.ErrorContains(t, err, "received different results")
+	require.Zero(t, f.tx.AppendProposalResponseCallCount())
+}

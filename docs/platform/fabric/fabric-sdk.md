@@ -80,12 +80,19 @@ On WebSocket, a deadline of the view's context that passes during the handshake
 of a new connection fails opening the session's stream, so the error wraps
 `os.ErrDeadlineExceeded`, not the context's error.
 
-The view adds each endorsement to the transaction as soon as it verifies, this
-node's own included, and a failure does not remove the ones added before it. A
-party that fails before its reply verifies, which includes every failure in the
-table above, adds nothing, so a caller that asks one party at a time can pass
-the same transaction to another party. An endorsement already on the transaction
-is not added a second time.
+A party's reply must hold at least one endorsement. Each must name the party, or
+an identity bound to it, as endorser, verify with a provider added with
+`Transaction.AppendVerifierProvider` or with the channel MSP, and carry the
+transaction's results. `NewParallelCollectEndorsementsOnProposalView` applies
+the same checks, except that its parties build the read-write set themselves:
+each reply must carry the results of the first reply it accepted.
+
+The view adds a party's endorsements to the transaction once the whole reply
+passes, and this node's own as soon as it endorses. A failure does not remove
+the endorsements added before it. A party that fails, which includes every
+failure in the table above, adds nothing, so a caller that asks one party at a
+time can pass the same transaction to another party. An endorsement already on
+the transaction is not added a second time.
 
 #### Several endorsers that each satisfy the policy
 

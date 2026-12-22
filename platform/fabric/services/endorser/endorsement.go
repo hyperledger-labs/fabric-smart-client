@@ -35,11 +35,10 @@ type collectEndorsementsView struct {
 
 func (c *collectEndorsementsView) Call(viewCtx view.Context) (any, error) {
 	// Prepare verifiers
-	ch, err := c.tx.FabricNetworkService().Channel(c.tx.Channel())
+	vProviders, err := c.tx.endorsementVerifiers()
 	if err != nil {
-		return nil, errors.Wrapf(err, "failed getting channel [%s:%s]", c.tx.Network(), c.tx.Channel())
+		return nil, err
 	}
-	vProviders := append(slices.Clone(c.tx.verifierProviders), driver.VerifierProvider(ch.MSPManager()))
 
 	// Get results to send
 	logger.DebugfContext(viewCtx.Context(), "Get results to send")
@@ -126,68 +125,56 @@ func (c *collectEndorsementsView) Call(viewCtx view.Context) (any, error) {
 			return nil, err
 		}
 
-		found := false
-		fns, err := fabric.GetFabricNetworkService(viewCtx, c.tx.Network())
+		prs, err := checkReply(viewCtx, c.tx.FabricNetworkService().TransactionManager(), party, responses, vProviders, &res)
 		if err != nil {
-			return nil, errors.WithMessagef(err, "fabric network service [%s] not found", c.tx.Network())
+			return nil, err
 		}
-		tm := fns.TransactionManager()
-		for _, response := range responses {
-			logger.DebugfContext(viewCtx.Context(), "Parse proposal response")
-			proposalResponse, err := tm.NewProposalResponseFromBytes(response)
-			if err != nil {
-				return nil, errors.Wrap(err, "failed unmarshalling received proposal response")
-			}
-
-			endorser := view.Identity(proposalResponse.Endorser())
-
-			// Check the validity of the response
-			logger.DebugfContext(viewCtx.Context(), "Check response validity")
-			if endorser.Equal(party) {
-				found = true
-			} else {
-				endpoints, err := endpoint.GetService(viewCtx)
-				if err != nil {
-					return nil, err
-				}
-				found = found || endpoints.IsBoundTo(viewCtx.Context(), endorser, party)
-			}
-
-			// TODO: check the verifier providers, if any
-			verified := false
-			logger.DebugfContext(viewCtx.Context(), "Start verification with providers")
-			for _, provider := range vProviders {
-				logger.DebugfContext(viewCtx.Context(), "Verify endorsement")
-				err := proposalResponse.VerifyEndorsement(provider)
-				if err == nil {
-					logger.DebugfContext(viewCtx.Context(), "endorsement [%s] is valid", endorser)
-					verified = true
-					break
-				}
-				logger.DebugfContext(viewCtx.Context(), "endorsement [%s] is invalid, reason [%s]", endorser, err)
-			}
-			if !verified {
-				return nil, errors.Errorf("failed to verify signature for party [%s][%s]", endorser.String(), string(endorser))
-			}
-			// Check the content of the response
-			// Now results can be equal to what this node has proposed or different
-			if !bytes.Equal(res, proposalResponse.Results()) {
-				return nil, errors.New("received different results")
-			}
-
-			logger.DebugfContext(viewCtx.Context(), "append response from party [%s]", party)
-			err = c.tx.AppendProposalResponse(proposalResponse)
-			logger.DebugfContext(viewCtx.Context(), "Appended proposal response")
-			if err != nil {
+		for _, pr := range prs {
+			if err := c.tx.AppendProposalResponse(pr); err != nil {
 				return nil, errors.Wrap(err, "failed appending received proposal response")
 			}
 		}
-
-		if !found {
-			return nil, errors.Errorf("invalid endorsement, expected one signed by [%s]", party.String())
-		}
 	}
 	return c.tx, nil
+}
+
+// checkReply parses raw, the proposal responses party answered with, and returns them if
+// there is at least one and each is endorsed by party or an identity bound to it, verifies
+// with one of providers, and carries *results, or the first response's results if results is
+// nil.
+func checkReply(viewCtx view.Context, tm *fabric.TransactionManager, party view.Identity, raw [][]byte, providers []driver.VerifierProvider, results *[]byte) ([]*fabric.ProposalResponse, error) {
+	if len(raw) == 0 {
+		return nil, errors.Errorf("invalid endorsement, expected one signed by [%s]", party.String())
+	}
+	prs := make([]*fabric.ProposalResponse, 0, len(raw))
+	for _, r := range raw {
+		pr, err := tm.NewProposalResponseFromBytes(r)
+		if err != nil {
+			return nil, errors.Wrap(err, "failed unmarshalling received proposal response")
+		}
+		endorser := view.Identity(pr.Endorser())
+		if !endorser.Equal(party) {
+			endpoints, err := endpoint.GetService(viewCtx)
+			if err != nil {
+				return nil, err
+			}
+			if !endpoints.IsBoundTo(viewCtx.Context(), endorser, party) {
+				return nil, errors.Errorf("invalid endorsement, expected one signed by [%s]", party.String())
+			}
+		}
+		if !slices.ContainsFunc(providers, func(p driver.VerifierProvider) bool { return pr.VerifyEndorsement(p) == nil }) {
+			return nil, errors.Errorf("failed to verify signature of [%s] for party [%s]", endorser.String(), party.String())
+		}
+		if results == nil {
+			first := pr.Results()
+			results = &first
+		}
+		if !bytes.Equal(*results, pr.Results()) {
+			return nil, errors.Errorf("received different results from [%s]", party.String())
+		}
+		prs = append(prs, pr)
+	}
+	return prs, nil
 }
 
 // replyError returns the error for msg, an error reply from a party. Its text is the payload.
@@ -221,9 +208,13 @@ func (e *textError) Unwrap() error { return e.err }
 //   - the send's error, such as a dial error, when tx could not be sent.
 //
 // Any other failure, such as an error reply that is not a rejection or an endorsement that
-// does not verify, wraps none of these. Each endorsement is added to tx as soon as it
-// verifies, and a failure does not remove those added before it; a party that fails before
-// its reply verifies adds nothing.
+// does not verify, wraps none of these.
+//
+// A party's reply must hold at least one endorsement, and each must name the party, or an
+// identity bound to it, as endorser, verify with a provider added with
+// [Transaction.AppendVerifierProvider] or with the channel MSP, and carry tx's results. The
+// view adds a party's endorsements to tx only once the whole reply passes. A failure does not
+// remove the endorsements of earlier parties, and a party that fails adds nothing.
 //
 // tx goes to a party over the session that viewCtx.GetSession(viewCtx.Initiator(), party)
 // returns. A session the initiator view opened to the party earlier in the same view context

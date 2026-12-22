@@ -16,10 +16,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fabricpb"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 )
 
 // EndorsementsOnProposalTransaction models a transaction on which to collect endorsements on the transaction's proposal
@@ -82,7 +80,10 @@ type ParallelCollectEndorsementsOnProposalView struct {
 // NewParallelCollectEndorsementsOnProposalView returns a view that asks all parties at once to
 // endorse the proposal of tx. As [NewCollectEndorsementsView] does, it reaches a party over the
 // session viewCtx.GetSession(viewCtx.Initiator(), party) returns, reusing one the initiator view
-// opened earlier.
+// opened earlier. It checks each reply as [NewCollectEndorsementsView] does, except for the
+// results: the parties build the read-write set themselves, so each reply must carry the
+// results of the first reply accepted. The view adds a party's endorsements once its reply
+// passes; when a reply fails, the endorsements of parties accepted before it stay on tx.
 func NewParallelCollectEndorsementsOnProposalView(tx *Transaction, parties ...view.Identity) *ParallelCollectEndorsementsOnProposalView {
 	return &ParallelCollectEndorsementsOnProposalView{tx: tx, parties: parties}
 }
@@ -119,11 +120,13 @@ func (c *ParallelCollectEndorsementsOnProposalView) Call(viewCtx view.Context) (
 	}
 	tm := fns.TransactionManager()
 
-	ch, err := fns.Channel(c.tx.Channel())
+	vProviders, err := c.tx.endorsementVerifiers()
 	if err != nil {
-		return nil, errors.Wrapf(err, "failed getting channel [%s:%s]", c.tx.Network(), c.tx.Channel())
+		return nil, err
 	}
-	vProviders := []driver.VerifierProvider{ch.MSPManager()}
+	// The parties build their own read-write sets, so the first accepted answer sets the
+	// results the others must match.
+	var results *[]byte
 
 	deadline := time.NewTimer(timeout + parallelEndorsementDeadlineGrace)
 	defer deadline.Stop()
@@ -143,38 +146,16 @@ func (c *ParallelCollectEndorsementsOnProposalView) Call(viewCtx view.Context) (
 
 		logger.Debugf("answer from [%s] contains [%d] responses, adding them", a.party, len(a.prs))
 
-		for _, pr := range a.prs {
-			logger.DebugfContext(viewCtx.Context(), "New proposal from bytes")
-			proposalResponse, err := tm.NewProposalResponseFromBytes(pr)
-			if err != nil {
-				return nil, errors.Wrap(err, "failed unmarshalling received proposal response")
-			}
-
-			endorserID := view.Identity(proposalResponse.Endorser())
-			if !endorserID.Equal(a.party) {
-				endpoints, err := endpoint.GetService(viewCtx)
-				if err != nil {
-					return nil, err
-				}
-				if !endpoints.IsBoundTo(viewCtx.Context(), endorserID, a.party) {
-					return nil, errors.Errorf("invalid endorsement, expected one signed by [%s]", a.party.String())
-				}
-			}
-
-			verified := false
-			for _, provider := range vProviders {
-				if err := proposalResponse.VerifyEndorsement(provider); err == nil {
-					verified = true
-					break
-				}
-			}
-			if !verified {
-				return nil, errors.Errorf("failed to verify signature for party [%s]", a.party.String())
-			}
-
-			logger.DebugfContext(viewCtx.Context(), "Appended proposal")
-			err = c.tx.AppendProposalResponse(proposalResponse)
-			if err != nil {
+		prs, err := checkReply(viewCtx, tm, a.party, a.prs, vProviders, results)
+		if err != nil {
+			return nil, err
+		}
+		if results == nil {
+			first := prs[0].Results()
+			results = &first
+		}
+		for _, pr := range prs {
+			if err := c.tx.AppendProposalResponse(pr); err != nil {
 				return nil, errors.Wrapf(err, "failed appending response from [%s]", a.party.String())
 			}
 		}
