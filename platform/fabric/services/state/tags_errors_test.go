@@ -429,3 +429,95 @@ func TestMarshalUnmarshalTagsRoundTrip(t *testing.T) {
 	require.NoError(t, n.unmarshalTags(nil, hashed, mapping))
 	require.Equal(t, []byte("private"), hashed.(*Asset).PrivateProperties)
 }
+
+// nestedSecret is a struct with a hash-tagged field, used nested in other states.
+type nestedSecret struct {
+	Private []byte `state:"hash"`
+}
+
+// recursiveSecret hashes its own field and also holds itself.
+type recursiveSecret struct {
+	Private []byte `state:"hash"`
+	Next    *recursiveSecret
+}
+
+// TestMarshalTagsRejectsNestedHashTag checks that a state:"hash" tag on a field
+// of a nested struct fails closed: only the state's own fields are hashed, so
+// the nested one would be written in the clear.
+func TestMarshalTagsRejectsNestedHashTag(t *testing.T) {
+	t.Parallel()
+
+	secret := nestedSecret{Private: []byte("plaintext")}
+	for name, st := range map[string]any{
+		"embedded":     &struct{ nestedSecret }{secret},
+		"named field":  &struct{ Inner nestedSecret }{secret},
+		"pointer":      &struct{ Inner *nestedSecret }{&secret},
+		"slice":        &struct{ Inner []nestedSecret }{[]nestedSecret{secret}},
+		"map value":    &struct{ Inner map[string]nestedSecret }{map[string]nestedSecret{"k": secret}},
+		"two levels":   &struct{ Outer struct{ Inner nestedSecret } }{},
+		"slice state":  &[]nestedSecret{secret},
+		"recursive":    &recursiveSecret{Private: []byte("plaintext")},
+		"nil embedded": &struct{ *nestedSecret }{},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, _, err := (&Namespace{}).marshalTags(nil, st)
+			require.ErrorContains(t, err, "not on nested field")
+		})
+	}
+}
+
+// TestMarshalTagsAcceptsNestedStructWithoutHashTag checks that nesting a struct
+// without hash tags is still allowed next to a hashed field of the state.
+func TestMarshalTagsAcceptsNestedStructWithoutHashTag(t *testing.T) {
+	t.Parallel()
+
+	type plain struct{ Name string }
+	type state struct {
+		Private []byte `state:"hash"`
+		Inner   plain
+		Others  []plain
+	}
+	_, mapping, err := (&Namespace{}).marshalTags(nil, &state{Private: []byte("x"), Inner: plain{Name: "n"}})
+	require.NoError(t, err)
+	require.Equal(t, []byte("x"), mapping["Private"])
+}
+
+// TestUnmarshalTagsAcceptsNestedHashTag checks that a state written in the clear
+// with a nested hash tag can still be read: rejecting it would make committed
+// states unreadable.
+func TestUnmarshalTagsAcceptsNestedHashTag(t *testing.T) {
+	t.Parallel()
+
+	st := &struct{ Inner nestedSecret }{nestedSecret{Private: []byte("plaintext")}}
+	require.NoError(t, (&Namespace{}).unmarshalTags(nil, st, map[string][]byte{}))
+	require.Equal(t, []byte("plaintext"), st.Inner.Private)
+}
+
+// TestTagsRejectUnexportedHashField checks that a state:"hash" tag on an
+// unexported field fails closed on both sides instead of panicking: JSON drops
+// the field from the copy, and reflect cannot set it.
+func TestTagsRejectUnexportedHashField(t *testing.T) {
+	t.Parallel()
+
+	type state struct {
+		ID     string
+		secret []byte `state:"hash"`
+	}
+	st := &state{ID: "a", secret: []byte("plaintext")}
+	n := &Namespace{}
+
+	_, _, err := n.marshalTags(nil, st)
+	require.ErrorContains(t, err, "unexported field [secret]")
+
+	err = n.unmarshalTags(nil, st, map[string][]byte{"secret": []byte("plaintext")})
+	require.ErrorContains(t, err, "unexported field [secret]")
+
+	// Without a preimage the field was never hashed, as a release that skipped
+	// unexported fields wrote it, so the state stays readable.
+	type oldState struct {
+		ID string
+		n  int `state:"hash"`
+	}
+	require.NoError(t, n.unmarshalTags(nil, &oldState{ID: "a", n: 1}, map[string][]byte{}))
+}
