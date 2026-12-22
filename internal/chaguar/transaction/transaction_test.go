@@ -2168,3 +2168,20 @@ func TestTransaction_SetParameterAtBounds(t *testing.T) {
 	require.NoError(t, tx.SetParameterAt(1, []byte("x")))
 	require.Equal(t, [][]byte{[]byte("a"), []byte("x")}, tx.TParameters)
 }
+
+// A transaction has no proposal until one is set, and SetFromBytes keeps a transient
+// map that JSON leaves nil, so that writing transient data does not panic.
+func TestTransactionNilProposalAndTransient(t *testing.T) {
+	t.Parallel()
+
+	require.Nil(t, (&Transaction{}).Proposal())
+	tx := &Transaction{TProposal: &pb.Proposal{Header: []byte("header")}}
+	require.Equal(t, []byte("header"), tx.Proposal().Header())
+
+	fakeFNS := &fdrivermock.FabricNetworkService{}
+	fakeFNS.ChannelReturns(&fdrivermock.Channel{}, nil)
+	decoded := &Transaction{fns: fakeFNS}
+	require.NoError(t, decoded.SetFromBytes([]byte(`{"TChannel":"ch1","TTransient":null}`)))
+	require.NotNil(t, decoded.Transient())
+	require.NotPanics(t, func() { decoded.Transient()["k"] = []byte("v") })
+}

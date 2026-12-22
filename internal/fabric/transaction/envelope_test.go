@@ -425,3 +425,37 @@ func TestTransaction_SetFromEnvelopeBytesRejectsUnendorsedProposal(t *testing.T)
 		})
 	}
 }
+
+// A transaction read from an envelope has no proposal: Proposal returns nil and
+// Envelope fails instead of panicking.
+func TestTransaction_FromEnvelopeBytesHasNoProposal(t *testing.T) {
+	t.Parallel()
+	envBytes, err := proto.Marshal(&cb.Envelope{Payload: buildEnvelopePayload(t, func(*envelopeMsgs) {})})
+	require.NoError(t, err)
+
+	channelProvider := &mock.ChannelProvider{}
+	channelProvider.ChannelReturns(&fdrivermock.Channel{}, nil)
+	tx, err := transaction.NewEndorserTransactionFactory("network", channelProvider, &vmock.SigService{}).
+		NewTransaction(t.Context(), driver.TransactionSpec{Channel: "channel"})
+	require.NoError(t, err)
+	require.NoError(t, tx.SetFromEnvelopeBytes(envBytes))
+
+	require.Nil(t, tx.Proposal())
+	require.NotPanics(t, func() { _, err = tx.Envelope() })
+	require.ErrorContains(t, err, "has no proposal")
+}
+
+// SetFromBytes keeps a transient map that JSON leaves nil, so that writing
+// transient data does not panic.
+func TestTransaction_SetFromBytesNullTransient(t *testing.T) {
+	t.Parallel()
+	channelProvider := &mock.ChannelProvider{}
+	channelProvider.ChannelReturns(&fdrivermock.Channel{}, nil)
+	tx, err := transaction.NewEndorserTransactionFactory("network", channelProvider, &vmock.SigService{}).
+		NewTransaction(t.Context(), driver.TransactionSpec{Channel: "channel"})
+	require.NoError(t, err)
+
+	require.NoError(t, tx.SetFromBytes([]byte(`{"TChannel":"channel","TTransient":null}`)))
+	require.NotNil(t, tx.Transient())
+	require.NotPanics(t, func() { tx.Transient()["k"] = []byte("v") })
+}

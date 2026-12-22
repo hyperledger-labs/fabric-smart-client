@@ -264,7 +264,7 @@ type Transaction interface {
 	// differs from the envelope's proposal hash; it does not verify the
 	// endorsement signatures.
 	SetFromEnvelopeBytes(raw []byte) error
-	// Proposal returns the transaction's proposal.
+	// Proposal returns the transaction's proposal, or nil if it has none yet.
 	Proposal() Proposal
 	// SignedProposal returns the transaction's signed proposal, or nil if it has
 	// none yet.

@@ -178,6 +178,9 @@ func (t *Transaction) SetFromBytes(raw []byte) error {
 	}
 	t.TNetwork = network
 	t.Key = nil
+	if t.TTransient == nil {
+		t.TTransient = map[string][]byte{}
+	}
 
 	if t.TSignedProposal == nil && len(t.TProposalResponses) > 0 {
 		return errors.New("proposal responses without a signed proposal")
@@ -263,6 +266,9 @@ func (t *Transaction) SetFromEnvelopeBytes(raw []byte) error {
 }
 
 func (t *Transaction) Proposal() driver.Proposal {
+	if t.TProposal == nil {
+		return nil
+	}
 	return &Proposal{
 		p: t.TProposal,
 	}

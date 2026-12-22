@@ -214,6 +214,9 @@ func (t *Transaction) SetFromBytes(raw []byte) error {
 		return errors.Wrapf(err, "SetFromBytes: failed unmarshalling payload [%s]", logging.SHA256Base64(raw))
 	}
 	t.TNetwork = network
+	if t.TTransient == nil {
+		t.TTransient = map[string][]byte{}
+	}
 	logger.Debugf("set transient [%s]", logging.Keys(t.TTransient))
 
 	if t.TSignedProposal == nil && len(t.TProposalResponses) > 0 {
@@ -298,6 +301,9 @@ func (t *Transaction) SetFromEnvelopeBytes(raw []byte) error {
 }
 
 func (t *Transaction) Proposal() driver.Proposal {
+	if t.TProposal == nil {
+		return nil
+	}
 	return &Proposal{
 		p: t.TProposal,
 	}
@@ -566,7 +572,11 @@ func (t *Transaction) Envelope() (driver.Envelope, error) {
 	if err != nil {
 		return nil, errors.WithMessage(err, "failed getting proposalResponses")
 	}
-	env, err := protoutil.CreateEndorserSignedTX(&signerWrapper{signerID, signer}, t.Proposal(), proposalResponses...)
+	proposal := t.Proposal()
+	if proposal == nil {
+		return nil, errors.Errorf("transaction [%s] has no proposal", t.ID())
+	}
+	env, err := protoutil.CreateEndorserSignedTX(&signerWrapper{signerID, signer}, proposal, proposalResponses...)
 	if err != nil {
 		return nil, errors.WithMessage(err, "could not assemble transaction")
 	}
