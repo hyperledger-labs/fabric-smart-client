@@ -23,7 +23,9 @@ var logger = logging.MustGetLogger()
 
 const (
 	cacheSizeConfigKey = "fsc.kvs.cache.size"
-	DefaultCacheSize   = 100
+	// DefaultCacheSize is the number of values a KVS caches when fsc.kvs.cache.size
+	// is not set.
+	DefaultCacheSize = 100
 )
 
 // configProvider is the configuration cacheSizeFromConfig reads.
@@ -65,6 +67,9 @@ type Iterator interface {
 	Next(state any) (string, error)
 }
 
+// KVS stores JSON-encoded values by id in one namespace of a key-value store,
+// and caches the values it reads and writes. Create it with [New], or with
+// [NewFromConfig] for the node's default KVS.
 type KVS struct {
 	namespace string
 	store     driver.KeyValueStore
@@ -152,6 +157,8 @@ func (o *KVS) Exists(ctx context.Context, id string) bool {
 	return len(o.GetExisting(ctx, id)) > 0
 }
 
+// Put stores state, encoded as JSON, under id, retrying a failed write to the
+// store.
 func (o *KVS) Put(ctx context.Context, id string, state any) error {
 	raw, err := json.Marshal(state)
 	if err != nil {
@@ -171,6 +178,8 @@ func (o *KVS) Put(ctx context.Context, id string, state any) error {
 	return nil
 }
 
+// Get decodes the JSON value stored under id into state. It returns an error if
+// no value is stored under id.
 func (o *KVS) Get(ctx context.Context, id string, state any) error {
 	// Try to get from cache first (read lock)
 	o.putMutex.RLock()
@@ -204,6 +213,7 @@ func (o *KVS) Get(ctx context.Context, id string, state any) error {
 	return nil
 }
 
+// Delete removes the value stored under id.
 func (o *KVS) Delete(ctx context.Context, id string) error {
 	logger.DebugfContext(ctx, "delete state [%s,%s]", o.namespace, id)
 
@@ -234,6 +244,7 @@ func (o *KVS) GetByPartialCompositeID(ctx context.Context, prefix string, attrs 
 	return &it{ri: itr}, nil
 }
 
+// Stop closes the underlying store, logging a failure to close it.
 func (o *KVS) Stop() {
 	if err := o.store.Close(); err != nil {
 		logger.Errorf("failed stopping kvs [%s]", err.Error())

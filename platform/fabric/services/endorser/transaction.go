@@ -17,6 +17,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
+// Transaction is a transaction that parties assemble and endorse together, on
+// a Fabric or a Chaguar network. It wraps a [fabric.Transaction], which the Transaction field holds.
+// Create it with [NewTransaction] or [NewTransactionFromBytes].
 type Transaction struct {
 	view.ServiceProvider
 
@@ -24,14 +27,17 @@ type Transaction struct {
 	verifierProviders []driver.VerifierProvider
 }
 
+// ID returns the transaction ID.
 func (t *Transaction) ID() string {
 	return t.Transaction.ID()
 }
 
+// Network returns the name of the network the transaction belongs to.
 func (t *Transaction) Network() string {
 	return t.Transaction.Network()
 }
 
+// Channel returns the name of the channel the transaction belongs to.
 func (t *Transaction) Channel() string {
 	return t.Transaction.Channel()
 }
@@ -65,10 +71,13 @@ func (t *Transaction) Parameters() [][]byte {
 	return t.Transaction.Parameters()
 }
 
+// AppendParameter appends p to the arguments of the chaincode function.
 func (t *Transaction) AppendParameter(p []byte) {
 	t.Transaction.AppendParameter(p)
 }
 
+// SetParameterAt replaces the i-th argument of the chaincode function with p.
+// It fails if i is not less than the number of arguments.
 func (t *Transaction) SetParameterAt(i int, p []byte) error {
 	return t.Transaction.SetParameterAt(i, p)
 }
@@ -90,18 +99,25 @@ func (t *Transaction) Results(ctx context.Context) ([]byte, error) {
 	return rwset.Bytes()
 }
 
+// SetFromBytes sets the transaction to raw, as [driver.Transaction.SetFromBytes]
+// describes. To read the output of [Transaction.Bytes] received in a session, use
+// [NewTransactionFromBytes].
 func (t *Transaction) SetFromBytes(raw []byte) error {
 	return t.Transaction.SetFromBytes(raw)
 }
 
+// SetFromEnvelopeBytes sets the transaction to the one in raw, a serialized
+// envelope, as [driver.Transaction.SetFromEnvelopeBytes] describes.
 func (t *Transaction) SetFromEnvelopeBytes(raw []byte) error {
 	return t.Transaction.SetFromEnvelopeBytes(raw)
 }
 
+// Bytes returns the serialized transaction, transient data included.
 func (t *Transaction) Bytes() ([]byte, error) {
 	return t.Transaction.Bytes()
 }
 
+// BytesNoTransient is [Transaction.Bytes] without the transient data.
 func (t *Transaction) BytesNoTransient() ([]byte, error) {
 	return t.Transaction.BytesNoTransient()
 }
@@ -134,10 +150,14 @@ func (t *Transaction) EndorseProposalResponseWithIdentity(ctx context.Context, i
 	return t.Transaction.EndorseProposalResponseWithIdentity(ctx, identity)
 }
 
+// ProposalResponse returns the serialized proposal response this transaction
+// last produced by endorsing.
 func (t *Transaction) ProposalResponse() ([]byte, error) {
 	return t.Transaction.ProposalResponse()
 }
 
+// AppendProposalResponse adds response unless the transaction already has one
+// of the same endorser.
 func (t *Transaction) AppendProposalResponse(response *fabric.ProposalResponse) error {
 	return t.Transaction.AppendProposalResponse(response)
 }
@@ -224,47 +244,64 @@ func (t *Transaction) Namespaces(ctx context.Context) (Namespaces, error) {
 	return rwSet.Namespaces(), nil
 }
 
+// Close releases the transaction's read-write set, if it has one.
 func (t *Transaction) Close() {
 	t.Transaction.Close()
 }
 
+// SetTransient sets key to raw in the transaction's transient data.
 func (t *Transaction) SetTransient(key string, raw []byte) error {
 	transient := t.Transaction.Transient()
 	return transient.Set(key, raw)
 }
 
+// GetTransient returns the transient data under key, or nil if there is none.
 func (t *Transaction) GetTransient(key string) []byte {
 	transient := t.Transaction.Transient()
 	return transient.Get(key)
 }
 
+// SetTransientState sets key to the JSON encoding of state in the
+// transaction's transient data.
 func (t *Transaction) SetTransientState(key string, state any) error {
 	transient := t.Transaction.Transient()
 	return transient.SetState(key, state)
 }
 
+// GetTransientState decodes the JSON under key in the transaction's transient
+// data into state. It fails if key is missing or empty.
 func (t *Transaction) GetTransientState(key string, state any) error {
 	transient := t.Transaction.Transient()
 	return transient.GetState(key, state)
 }
 
+// ExistsTransientState reports whether the transaction's transient data has
+// key.
 func (t *Transaction) ExistsTransientState(key string) bool {
 	transient := t.Transaction.Transient()
 	return transient.Exists(key)
 }
 
+// FabricNetworkService returns the network service of the transaction's
+// network.
 func (t *Transaction) FabricNetworkService() *fabric.NetworkService {
 	return t.Transaction.FabricNetworkService()
 }
 
+// AppendVerifierProvider adds vp to the providers that verify the transaction's
+// endorsements, in [Transaction.HasBeenEndorsedBy] and when endorsements are collected.
 func (t *Transaction) AppendVerifierProvider(vp driver.VerifierProvider) {
 	t.verifierProviders = append(t.verifierProviders, vp)
 }
 
+// Envelope returns the envelope that submits the transaction with its
+// endorsements.
 func (t *Transaction) Envelope() (*fabric.Envelope, error) {
 	return t.Transaction.Envelope()
 }
 
+// ProposalResponses returns the transaction's proposal responses, each
+// serialized.
 func (t *Transaction) ProposalResponses() ([][]byte, error) {
 	prs, err := t.Transaction.ProposalResponses()
 	if err != nil {
@@ -281,6 +318,8 @@ func (t *Transaction) ProposalResponses() ([][]byte, error) {
 	return res, nil
 }
 
+// SignedProposal returns the transaction's signed proposal; see
+// [fabric.SignedProposal] for a transaction that has none yet.
 func (t *Transaction) SignedProposal() *fabric.SignedProposal {
 	return t.Transaction.SignedProposal()
 }

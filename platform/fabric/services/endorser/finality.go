@@ -20,6 +20,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
+// Finality names the transaction whose finality a finality view waits for:
+// its ID, network and channel. Its JSON encoding is one of the two inputs
+// [FinalityViewFactory.NewView] accepts.
 type Finality struct {
 	TxID    driver.TxID
 	Network string
@@ -72,6 +75,7 @@ func NewFinalityWithTimeoutView(tx *Transaction, timeout time.Duration) view.Vie
 	return &finalityView{Finality: &Finality{TxID: tx.ID(), Network: tx.Network(), Channel: tx.Channel()}, timeout: timeout}
 }
 
+// FinalityViewFactory builds finality views from a client's view input.
 type FinalityViewFactory struct{}
 
 // NewView builds a finality view from in, which is either the JSON encoding of

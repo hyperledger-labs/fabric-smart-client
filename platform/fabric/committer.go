@@ -12,6 +12,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
+// Committer registers namespaces and transaction finality listeners with the
+// committer of a channel. Get it from [Channel.Committer].
 type Committer struct {
 	committer driver.Committer
 }

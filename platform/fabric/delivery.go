@@ -12,6 +12,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
+// DeliveryCallback is called by [Delivery.Scan] and [Delivery.ScanFromBlock] for
+// each transaction. Returning true or an error stops the scan.
 type DeliveryCallback func(tx *ProcessedTransaction) (bool, error)
 
 // Delivery models the Fabric's delivery service

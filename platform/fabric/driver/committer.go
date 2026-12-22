@@ -18,6 +18,7 @@ import (
 // ValidationCode is the validation status of a transaction.
 type ValidationCode int
 
+// The validation codes a transaction can have.
 const (
 	_       ValidationCode = iota
 	Valid                  // Transaction is valid and committed

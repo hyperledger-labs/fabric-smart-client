@@ -17,8 +17,13 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
+// PKIDSynthesizer is the endpoint.PublicKeyIDSynthesizer of the libp2p host: it
+// derives the libp2p peer ID of a node's public key.
 type PKIDSynthesizer struct{}
 
+// PublicKeyID returns the libp2p peer ID of key, as a string, for an
+// *ecdsa.PublicKey, and the SHA-256 hash of key for a []byte. It returns an
+// error for any other key type.
 func (PKIDSynthesizer) PublicKeyID(key any) ([]byte, error) {
 	switch d := key.(type) {
 	case *ecdsa.PublicKey:

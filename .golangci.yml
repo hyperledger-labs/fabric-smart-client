@@ -101,15 +101,11 @@ linters:
         # version format.
         - G115
     revive:
-      # `exported` and `package-comments` are deliberately omitted from this
-      # rule list, not suppressed after the fact: golangci-lint runs only the
-      # rules named here, so leaving these two out of the list IS how they are
-      # disabled. Both are public-API documentation work, not a lint-commit
-      # fix: `exported` measured 3672 findings (3672 distinct exported symbols
-      # needing a doc comment) and `package-comments` measured 268 findings
-      # (268 distinct packages missing a package doc comment); the union of
-      # packages needing either fix is 273. That documentation effort is
-      # tracked as a follow-up rather than done here.
+      # `exported` reports an exported top-level identifier or method without
+      # a doc comment (struct fields and interface methods are not checked);
+      # the exclusion rule below turns it off for internal/, integration/ and
+      # examples/. `package-comments` is left out
+      # of the rule list, which is how golangci-lint disables a revive rule.
       severity: warning
       confidence: 0.8
       rules:
@@ -136,12 +132,20 @@ linters:
         - name: unexported-return
         - name: unused-parameter
         - name: unused-receiver
+        - name: exported
   exclusions:
     paths:
       # nwo writes generated node commands here during integration tests; the
       # trees are gitignored build artifacts, absent from a clean checkout.
       - (^|/)out/
     rules:
+      # The exported rule covers every package outside internal/, integration/
+      # and examples/. revive skips test files and golangci-lint skips
+      # generated ones.
+      - path: (^|/)internal/|^integration/|^examples/
+        linters:
+          - revive
+        text: '^exported:'
       # forbidigo guards framework code only: the release tools under scripts/,
       # the integration module and tests print to stdout and make their own
       # contexts on purpose.

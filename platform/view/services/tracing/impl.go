@@ -38,11 +38,16 @@ type TracerType string
 const (
 	// None records and exports nothing. A span with a parent is the parent's span; a root
 	// span gets new IDs, which context-aware log lines carry (see [logging.Logger]).
-	None        TracerType = "none"
-	Otlp        TracerType = "otlp"
-	File        TracerType = "file"
-	Console     TracerType = "console"
-	ServiceName            = "FSC"
+	None TracerType = "none"
+	// Otlp exports spans over gRPC to the OTLP collector at fsc.tracing.otlp.address.
+	Otlp TracerType = "otlp"
+	// File writes spans to the file at fsc.tracing.file.path.
+	File TracerType = "file"
+	// Console prints spans to standard output.
+	Console TracerType = "console"
+	// ServiceName is the service name [NewProviderFromConfig] exports spans under;
+	// [NewProviderFromConfigService] uses the node's fsc.id instead.
+	ServiceName = "FSC"
 )
 
 // Config is the node's tracing configuration, read from fsc.tracing.

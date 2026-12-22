@@ -95,10 +95,14 @@ func (n *NetworkService) SignerService() *SignerService {
 	return &SignerService{sigService: n.fns.SignerService()}
 }
 
+// ConfigService returns the configuration of this network.
 func (n *NetworkService) ConfigService() *ConfigService {
 	return &ConfigService{confService: n.fns.ConfigService()}
 }
 
+// NetworkServiceProvider returns the [NetworkService] of each network the node is
+// configured for. Get it with [GetNetworkServiceProvider]; [NewNetworkServiceProvider]
+// is for the SDK that wires the node.
 type NetworkServiceProvider struct {
 	fnsProvider driver.FabricNetworkServiceProvider
 	subscriber  vdriver.Subscriber

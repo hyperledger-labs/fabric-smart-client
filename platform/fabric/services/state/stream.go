@@ -14,14 +14,19 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 )
 
+// InputHasIDPrefixFilter returns a filter that selects the inputs whose ID has
+// prefix, as [ID.HasPrefix] decides.
 func InputHasIDPrefixFilter(prefix string) func(i *Input) bool {
 	return func(i *Input) bool {
 		return i.key.HasPrefix(prefix)
 	}
 }
 
+// ID is the key of a state.
 type ID string
 
+// HasPrefix reports whether i is a composite key whose object type is prefix
+// and that has at least one attribute.
 func (i ID) HasPrefix(prefix string) bool {
 	p, attrs, err := fabric.SplitCompositeKey(string(i))
 	if err != nil {
@@ -34,12 +39,16 @@ func (i ID) HasPrefix(prefix string) bool {
 	return p == prefix
 }
 
+// IDs is a list of state keys.
 type IDs []ID
 
+// Count returns the number of keys.
 func (i IDs) Count() int {
 	return len(i)
 }
 
+// Match reports whether i and keys have the same length and every key of i is
+// in keys.
 func (i IDs) Match(keys IDs) bool {
 	if len(i) != len(keys) {
 		return false
@@ -54,6 +63,7 @@ func (i IDs) Match(keys IDs) bool {
 	return true
 }
 
+// Filter returns the keys for which f returns true, in order.
 func (i IDs) Filter(f func(k ID) bool) IDs {
 	var filtered IDs
 	for _, output := range i {

@@ -61,6 +61,8 @@ func WithCreator(creator view.Identity) TransactionOption {
 	}
 }
 
+// WithChannel names the channel of the transaction; empty selects the network's default
+// channel.
 func WithChannel(channel string) TransactionOption {
 	return func(o *transactionOptions) error {
 		o.Channel = channel
@@ -68,6 +70,7 @@ func WithChannel(channel string) TransactionOption {
 	}
 }
 
+// WithNonce sets the transaction nonce; empty draws a random one.
 func WithNonce(nonce []byte) TransactionOption {
 	return func(o *transactionOptions) error {
 		o.Nonce = nonce
@@ -75,6 +78,8 @@ func WithNonce(nonce []byte) TransactionOption {
 	}
 }
 
+// WithTxID sets the transaction ID; empty lets the driver compute it from the nonce and
+// the creator. On a Chaguar network the ID stays empty when no creator is set.
 func WithTxID(txid string) TransactionOption {
 	return func(o *transactionOptions) error {
 		o.TxID = txid
@@ -82,6 +87,8 @@ func WithTxID(txid string) TransactionOption {
 	}
 }
 
+// WithTransactionType sets the type of the transaction. The default is
+// [driver.EndorserTransaction].
 func WithTransactionType(tt driver.TransactionType) TransactionOption {
 	return func(o *transactionOptions) error {
 		o.TransactionType = tt
@@ -89,6 +96,7 @@ func WithTransactionType(tt driver.TransactionType) TransactionOption {
 	}
 }
 
+// ProposalResponse is an endorser's response to a transaction proposal.
 type ProposalResponse struct {
 	pr driver.ProposalResponse
 }
@@ -99,50 +107,65 @@ func NewProposalResponse(pr driver.ProposalResponse) *ProposalResponse {
 	return &ProposalResponse{pr: pr}
 }
 
+// ResponseStatus returns the status of the endorser's response.
 func (r *ProposalResponse) ResponseStatus() int32 {
 	return r.pr.ResponseStatus()
 }
 
+// ResponseMessage returns the message of the endorser's response.
 func (r *ProposalResponse) ResponseMessage() string {
 	return r.pr.ResponseMessage()
 }
 
+// Endorser returns the serialized identity of the endorser.
 func (r *ProposalResponse) Endorser() []byte {
 	return r.pr.Endorser()
 }
 
+// Payload returns the payload the endorsement covers.
 func (r *ProposalResponse) Payload() []byte {
 	return r.pr.Payload()
 }
 
+// EndorserSignature returns the endorser's signature.
 func (r *ProposalResponse) EndorserSignature() []byte {
 	return r.pr.EndorserSignature()
 }
 
+// Results returns the serialized read-write set the endorser produced.
 func (r *ProposalResponse) Results() []byte {
 	return r.pr.Results()
 }
 
+// Bytes returns the serialized proposal response, which
+// [TransactionManager.NewProposalResponseFromBytes] reads.
 func (r *ProposalResponse) Bytes() ([]byte, error) {
 	return r.pr.Bytes()
 }
 
+// VerifyEndorsement returns nil if the endorser's signature is valid, as checked with
+// the verifier that provider returns for the endorser, and an error otherwise.
 func (r *ProposalResponse) VerifyEndorsement(provider driver.VerifierProvider) error {
 	return r.pr.VerifyEndorsement(provider)
 }
 
+// Proposal is the proposal of a [Transaction].
 type Proposal struct {
 	p driver.Proposal
 }
 
+// Header returns the serialized header of the proposal.
 func (p *Proposal) Header() []byte {
 	return p.p.Header()
 }
 
+// Payload returns the serialized payload of the proposal.
 func (p *Proposal) Payload() []byte {
 	return p.p.Payload()
 }
 
+// SignedProposal is the signed proposal of a [Transaction]. While the transaction has
+// no signed proposal, ProposalBytes returns nil and the other methods must not be called.
 type SignedProposal struct {
 	s driver.SignedProposal
 }
@@ -156,22 +179,29 @@ func (p *SignedProposal) ProposalBytes() []byte {
 	return p.s.ProposalBytes()
 }
 
+// Signature returns the signature over the proposal bytes.
 func (p *SignedProposal) Signature() []byte {
 	return p.s.Signature()
 }
 
+// ProposalHash returns the hash of the proposal, which the payload of each endorsement
+// carries.
 func (p *SignedProposal) ProposalHash() []byte {
 	return p.s.ProposalHash()
 }
 
+// ChaincodeName returns the name of the chaincode the proposal invokes.
 func (p *SignedProposal) ChaincodeName() string {
 	return p.s.ChaincodeName()
 }
 
+// ChaincodeVersion returns the chaincode version the proposal names, possibly empty.
 func (p *SignedProposal) ChaincodeVersion() string {
 	return p.s.ChaincodeVersion()
 }
 
+// Transaction is a transaction of a network: its proposal, read-write set, transient data
+// and endorsements. [TransactionManager] creates and decodes it.
 type Transaction struct {
 	fns *NetworkService
 	tx  driver.Transaction
@@ -188,18 +218,22 @@ func (t *Transaction) Creator() view.Identity {
 	return t.tx.Creator()
 }
 
+// Nonce returns the transaction nonce.
 func (t *Transaction) Nonce() []byte {
 	return t.tx.Nonce()
 }
 
+// ID returns the transaction ID.
 func (t *Transaction) ID() string {
 	return t.tx.ID()
 }
 
+// Network returns the name of the network the transaction is bound to.
 func (t *Transaction) Network() string {
 	return t.tx.Network()
 }
 
+// Channel returns the name of the transaction's channel.
 func (t *Transaction) Channel() string {
 	return t.tx.Channel()
 }
@@ -240,18 +274,27 @@ func (t *Transaction) ChaincodeVersion() string {
 	return t.tx.ChaincodeVersion()
 }
 
+// SetFromBytes sets the transaction to raw, as [driver.Transaction.SetFromBytes]
+// describes. To read the output of [Transaction.Bytes], use
+// [TransactionManager.NewTransactionFromBytes].
 func (t *Transaction) SetFromBytes(raw []byte) error {
 	return t.tx.SetFromBytes(raw)
 }
 
+// SetFromEnvelopeBytes sets the transaction to the one in raw, a serialized envelope. It
+// fails if the proposal hash in the endorsed payload differs from the envelope's proposal
+// hash; it does not verify the endorsement signatures.
 func (t *Transaction) SetFromEnvelopeBytes(raw []byte) error {
 	return t.tx.SetFromEnvelopeBytes(raw)
 }
 
+// Proposal returns the transaction's proposal.
 func (t *Transaction) Proposal() *Proposal {
 	return &Proposal{t.tx.Proposal()}
 }
 
+// SignedProposal returns the transaction's signed proposal; see [SignedProposal] for a
+// transaction that has none yet.
 func (t *Transaction) SignedProposal() *SignedProposal {
 	return &SignedProposal{s: t.tx.SignedProposal()}
 }
@@ -261,18 +304,23 @@ func (t *Transaction) SetProposal(p driver.ProposalSpec) {
 	t.tx.SetProposal(p)
 }
 
+// AppendParameter appends p to the parameters of the transaction.
 func (t *Transaction) AppendParameter(p []byte) {
 	t.tx.AppendParameter(p)
 }
 
+// SetParameterAt replaces the i-th parameter with p. It fails if i is not less than
+// the number of parameters.
 func (t *Transaction) SetParameterAt(i int, p []byte) error {
 	return t.tx.SetParameterAt(i, p)
 }
 
+// Transient returns the transient data of the transaction.
 func (t *Transaction) Transient() TransientMap {
 	return TransientMap(t.tx.Transient())
 }
 
+// Close releases the transaction's read-write set, if it has one.
 func (t *Transaction) Close() {
 	t.tx.Close()
 }
@@ -288,6 +336,8 @@ func (t *Transaction) GetRWSet(ctx context.Context) (*RWSet, error) {
 	return NewRWSet(rws), nil
 }
 
+// Bytes returns the serialized transaction, transient data included, which
+// [TransactionManager.NewTransactionFromBytes] reads.
 func (t *Transaction) Bytes() ([]byte, error) {
 	return t.tx.Bytes()
 }
@@ -317,10 +367,13 @@ func (t *Transaction) EndorseProposalResponseWithIdentity(ctx context.Context, i
 	return t.tx.EndorseProposalResponseWithIdentity(ctx, identity)
 }
 
+// AppendProposalResponse adds response unless the transaction already has one of the same
+// endorser.
 func (t *Transaction) AppendProposalResponse(response *ProposalResponse) error {
 	return t.tx.AppendProposalResponse(response.pr)
 }
 
+// ProposalResponses returns the proposal responses of the transaction.
 func (t *Transaction) ProposalResponses() ([]*ProposalResponse, error) {
 	var res []*ProposalResponse
 	responses, err := t.tx.ProposalResponses()
@@ -333,18 +386,23 @@ func (t *Transaction) ProposalResponses() ([]*ProposalResponse, error) {
 	return res, nil
 }
 
+// ProposalResponse returns the serialized proposal response this transaction last
+// produced by endorsing.
 func (t *Transaction) ProposalResponse() ([]byte, error) {
 	return t.tx.ProposalResponse()
 }
 
+// BytesNoTransient is [Transaction.Bytes] without the transient data.
 func (t *Transaction) BytesNoTransient() ([]byte, error) {
 	return t.tx.BytesNoTransient()
 }
 
+// FabricNetworkService returns the network service the transaction belongs to.
 func (t *Transaction) FabricNetworkService() *NetworkService {
 	return t.fns
 }
 
+// Envelope returns the envelope that submits the transaction with its endorsements.
 func (t *Transaction) Envelope() (*Envelope, error) {
 	env, err := t.tx.Envelope()
 	if err != nil {
@@ -353,14 +411,20 @@ func (t *Transaction) Envelope() (*Envelope, error) {
 	return NewEnvelope(env), nil
 }
 
+// TransactionManager creates and decodes the transactions, envelopes and proposal
+// responses of a network. Get it with [NetworkService.TransactionManager].
 type TransactionManager struct {
 	fns *NetworkService
 }
 
+// NewEnvelope returns an empty envelope, to fill with [driver.Envelope.FromBytes] or
+// [Envelope.UnmarshalJSON].
 func (t *TransactionManager) NewEnvelope() *Envelope {
 	return NewEnvelope(t.fns.fns.TransactionManager().NewEnvelope())
 }
 
+// NewProposalResponseFromBytes decodes raw, a proposal response serialized by
+// [ProposalResponse.Bytes].
 func (t *TransactionManager) NewProposalResponseFromBytes(raw []byte) (*ProposalResponse, error) {
 	pr, err := t.fns.fns.TransactionManager().NewProposalResponseFromBytes(raw)
 	if err != nil {
@@ -464,18 +528,24 @@ func (t *TransactionManager) ComputeTxID(id *driver.TxIDComponents) (string, err
 	return t.fns.fns.TransactionManager().ComputeTxID(id)
 }
 
+// MetadataService stores the transient data of a channel's transactions. Get it with
+// [Channel.MetadataService].
 type MetadataService struct {
 	ms driver.MetadataService
 }
 
+// Exists reports whether transient data is stored for txid. It also reports false when
+// the store cannot be read.
 func (m *MetadataService) Exists(ctx context.Context, txid string) bool {
 	return m.ms.Exists(ctx, txid)
 }
 
+// StoreTransient stores transientMap as the transient data of txid.
 func (m *MetadataService) StoreTransient(ctx context.Context, txid string, transientMap TransientMap) error {
 	return m.ms.StoreTransient(ctx, txid, driver.TransientMap(transientMap))
 }
 
+// LoadTransient returns the transient data stored for txid.
 func (m *MetadataService) LoadTransient(ctx context.Context, txid string) (TransientMap, error) {
 	res, err := m.ms.LoadTransient(ctx, txid)
 	if err != nil {

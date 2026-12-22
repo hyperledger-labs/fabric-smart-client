@@ -236,7 +236,8 @@ type Transaction interface {
 	// proposal. It does not validate data received from another node.
 	SetFromBytes(raw []byte) error
 	// SetFromEnvelopeBytes sets the transaction to the one in raw, a serialized
-	// envelope. It fails if the endorsements do not sign the envelope's proposal.
+	// envelope. It fails if the proposal hash in the endorsed payload differs from
+	// the envelope's proposal hash; it does not verify the endorsement signatures.
 	SetFromEnvelopeBytes(raw []byte) error
 	// Proposal returns the transaction's proposal.
 	Proposal() Proposal
@@ -299,7 +300,8 @@ type SignedProposal interface {
 	ProposalBytes() []byte
 	// Signature returns the signature over ProposalBytes.
 	Signature() []byte
-	// ProposalHash returns the hash of the proposal that endorsements sign.
+	// ProposalHash returns the hash of the proposal, which the payload of each
+	// endorsement carries.
 	ProposalHash() []byte
 	// ChaincodeName returns the name of the chaincode the proposal invokes.
 	ChaincodeName() string

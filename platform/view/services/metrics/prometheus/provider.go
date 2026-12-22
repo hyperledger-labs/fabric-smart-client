@@ -21,6 +21,12 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 )
 
+// Provider is a [metrics.Provider] that registers its metrics with the default
+// Prometheus registerer. A metric whose Namespace or Subsystem is empty takes it
+// from the package path of the code that creates it. Asking again for a metric
+// with the same kind and fully qualified name returns the same collector; it
+// panics if the options differ from the first request's.
+// The zero value is ready to use.
 type Provider struct {
 	// cache maps "<kind>|<fully-qualified name>" to the collector handed out
 	// for that name, so repeated requests bypass the registry. It assumes the
@@ -68,6 +74,7 @@ func (*Provider) applyNamespaceSubsystem(namespace, subsystem *string) {
 	}
 }
 
+// NewCounter returns a counter for o, registered as a Prometheus counter vector.
 func (p *Provider) NewCounter(o metrics.CounterOpts) metrics.Counter {
 	p.applyNamespaceSubsystem(&o.Namespace, &o.Subsystem)
 	// snapshot the retained slices so later caller mutations cannot corrupt
@@ -87,6 +94,7 @@ func (p *Provider) NewCounter(o metrics.CounterOpts) metrics.Counter {
 	return &counter{cv: cv}
 }
 
+// NewGauge returns a gauge for o, registered as a Prometheus gauge vector.
 func (p *Provider) NewGauge(o metrics.GaugeOpts) metrics.Gauge {
 	p.applyNamespaceSubsystem(&o.Namespace, &o.Subsystem)
 	o.LabelNames = slices.Clone(o.LabelNames)
@@ -103,6 +111,8 @@ func (p *Provider) NewGauge(o metrics.GaugeOpts) metrics.Gauge {
 	return &gauge{gv: gv}
 }
 
+// NewHistogram returns a histogram for o, registered as a Prometheus histogram
+// vector.
 func (p *Provider) NewHistogram(o metrics.HistogramOpts) metrics.Histogram {
 	p.applyNamespaceSubsystem(&o.Namespace, &o.Subsystem)
 	o.LabelNames = slices.Clone(o.LabelNames)

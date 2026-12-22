@@ -19,25 +19,30 @@ import (
 // driver contract does not need; convert between the two directly.
 type TransientMap map[string][]byte
 
+// Set stores raw under key. It always returns nil.
 func (m TransientMap) Set(key string, raw []byte) error {
 	m[key] = raw
 
 	return nil
 }
 
+// Get returns the value under id, or nil if there is none.
 func (m TransientMap) Get(id string) []byte {
 	return m[id]
 }
 
+// IsEmpty reports whether m holds no entries.
 func (m TransientMap) IsEmpty() bool {
 	return len(m) == 0
 }
 
+// Exists reports whether m holds an entry under key.
 func (m TransientMap) Exists(key string) bool {
 	_, ok := m[key]
 	return ok
 }
 
+// SetState stores the JSON encoding of state under key.
 func (m TransientMap) SetState(key string, state any) error {
 	raw, err := json.Marshal(state)
 	if err != nil {
@@ -48,6 +53,8 @@ func (m TransientMap) SetState(key string, state any) error {
 	return nil
 }
 
+// GetState decodes the JSON value under key into state. It fails if key is
+// missing or its value is empty.
 func (m TransientMap) GetState(key string, state any) error {
 	value, ok := m[key]
 	if !ok {
@@ -60,6 +67,7 @@ func (m TransientMap) GetState(key string, state any) error {
 	return json.Unmarshal(value, state)
 }
 
+// RWSet is a read-write set of a transaction. It embeds [driver.RWSet].
 type RWSet struct {
 	driver.RWSet
 }
@@ -147,14 +155,18 @@ func (v *Vault) InspectRWSet(ctx context.Context, rwset []byte, namespaces ...st
 	return &RWSet{RWSet: rws}, nil
 }
 
+// StoreEnvelope stores env, a serialized envelope, under the transaction id id.
 func (v *Vault) StoreEnvelope(ctx context.Context, id string, env []byte) error {
 	return v.envelopeService.StoreEnvelope(ctx, id, env)
 }
 
+// StoreTransaction stores raw, a serialized transaction, under the transaction
+// id id.
 func (v *Vault) StoreTransaction(ctx context.Context, id string, raw []byte) error {
 	return v.transactionService.StoreTransaction(ctx, id, raw)
 }
 
+// StoreTransient stores tm as the transient data of the transaction id.
 func (v *Vault) StoreTransient(ctx context.Context, id string, tm TransientMap) error {
 	return v.metadataService.StoreTransient(ctx, id, driver.TransientMap(tm))
 }

@@ -17,11 +17,16 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 )
 
+// Transaction is a state-based transaction: an [endorser.Transaction] with a
+// single [Namespace] that holds its states. Create it with [NewTransaction] or
+// [NewTransactionFromBytes].
 type Transaction struct {
 	*endorser.Transaction
 	*Namespace
 }
 
+// Wrap returns tx as a state-based [Transaction] and marks it, in its transient
+// data, as certified by chaincode.
 func Wrap(tx *endorser.Transaction) (*Transaction, error) {
 	if err := setCertificationType(tx); err != nil {
 		return nil, errors.Wrap(err, "failed appending certification")

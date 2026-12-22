@@ -14,6 +14,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
+// LocalMembership gives the identities of this node on a network.
 type LocalMembership struct {
 	network driver.FabricNetworkService
 }
@@ -49,6 +50,7 @@ func (m *LocalMembership) GetIdentityByID(ctx context.Context, id string) (view.
 	return m.network.LocalMembership().GetIdentityByID(ctx, id)
 }
 
+// MSPManager gives the MSPs of a channel. Get it from [Channel.MSPManager].
 type MSPManager struct {
 	ch driver.ChannelMembership
 }
@@ -59,6 +61,8 @@ func (m *MSPManager) IsValid(identity view.Identity) error {
 	return m.ch.IsValid(identity)
 }
 
+// GetMSPIdentifier returns the identifier of the MSP of sid, a serialized
+// identity, and an error if the channel's MSPs cannot deserialize it.
 func (m *MSPManager) GetMSPIdentifier(sid []byte) (string, error) {
 	id, err := m.ch.MSPManager().DeserializeIdentity(sid)
 	if err != nil {
