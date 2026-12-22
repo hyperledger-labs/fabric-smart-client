@@ -64,6 +64,15 @@ func TestJSONSession_ReceiveNilMessage(t *testing.T) {
 	require.Contains(t, err.Error(), "received message is nil")
 }
 
+func TestJSONSession_ReceiveClosedChannel(t *testing.T) {
+	t.Parallel()
+	ch := make(chan *view.Message)
+	close(ch)
+	js := newTestJSONSession(t, ch)
+	var result any
+	require.ErrorIs(t, js.Receive(t.Context(), &result), ErrClosed)
+}
+
 func TestJSONSession_ReceiveInvalidJSON(t *testing.T) {
 	t.Parallel()
 	ch := make(chan *view.Message, 1)

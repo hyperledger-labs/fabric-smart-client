@@ -18,6 +18,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	commsession "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 )
 
@@ -182,7 +183,7 @@ func TestReceiveTransactionViews(t *testing.T) {
 		t.Parallel()
 		ctx := &mockViewContext{session: &mockSession{recv: newRecv()}}
 		_, err := newReceiveTransactionView().Call(ctx)
-		require.EqualError(t, err, "session receive channel is closed")
+		require.ErrorIs(t, err, commsession.ErrClosed)
 	})
 
 	t.Run("receiveTransactionFromView get session error", func(t *testing.T) {

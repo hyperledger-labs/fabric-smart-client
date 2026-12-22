@@ -34,7 +34,7 @@ func ReadMessage(ctx context.Context, session view.Session, d time.Duration) ([]
 	select {
 	case msg, ok := <-ch:
 		if !ok {
-			return nil, errors.New("session receive channel is closed")
+			return nil, errors.Wrap(ErrClosed, "session receive channel is closed")
 		}
 		if msg == nil {
 			return nil, errors.New("received message is nil")
@@ -53,8 +53,8 @@ func ReadMessage(ctx context.Context, session view.Session, d time.Duration) ([]
 }
 
 // ReadFirstMessage returns viewCtx's session and the payload of its next message, waiting at
-// most 30 seconds, or until viewCtx's context ends. An error reply from the remote end is
-// returned as RejectionError's error.
+// most 30 seconds, or until viewCtx's context ends. If the session closes first, the error wraps
+// ErrClosed. An error reply from the remote end is returned as RejectionError's error.
 func ReadFirstMessage(viewCtx view.Context) (view.Session, []byte, error) {
 	session := viewCtx.Session()
 	ch := session.Receive()
@@ -69,7 +69,7 @@ func ReadFirstMessage(viewCtx view.Context) (view.Session, []byte, error) {
 	select {
 	case msg, ok := <-ch:
 		if !ok {
-			return nil, nil, errors.New("session receive channel is closed")
+			return nil, nil, errors.Wrap(ErrClosed, "session receive channel is closed")
 		}
 		if msg == nil {
 			return nil, nil, errors.New("received message is nil")
