@@ -967,3 +967,57 @@ func TestCFTBroadcast_BrokenConnectionReportsReconnecting(t *testing.T) {
 		connstate.Connected, connstate.Connected, // retry: connect, success
 	}, rec.States("orderer-1"))
 }
+
+// With every pooled connection in use, getConnection and Broadcast stop when ctx
+// ends and return an error wrapping ctx's error instead of waiting on.
+func TestCFTBroadcaster_FullPoolStopsOnCtx(t *testing.T) {
+	t.Parallel()
+
+	newFullPool := func(t *testing.T) *CFTBroadcaster {
+		t.Helper()
+		cfg := &fake.ConfigService{
+			PoolSizeValue:    1,
+			RetriesValue:     2,
+			NetworkNameValue: "test-network",
+			OrderersValue:    []*grpcconn.ConnectionConfig{{Address: "orderer-1"}},
+		}
+		b := NewCFTBroadcaster(cfg, &fakeCFTServices{}, newTestMetrics())
+		// hold the only connection the pool allows
+		_, err := b.getConnection(t.Context())
+		require.NoError(t, err)
+		return b
+	}
+	// returns runs f and fails the test if f does not return within a few seconds.
+	returns := func(t *testing.T, f func() error) error {
+		t.Helper()
+		done := make(chan error, 1)
+		go func() { done <- f() }()
+		select {
+		case err := <-done:
+			return err
+		case <-time.After(5 * time.Second):
+			require.FailNow(t, "did not return after ctx ended")
+			return nil
+		}
+	}
+
+	t.Run("getConnection", func(t *testing.T) {
+		t.Parallel()
+		b := newFullPool(t)
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+
+		err := returns(t, func() error { _, err := b.getConnection(ctx); return err })
+		require.ErrorIs(t, err, context.Canceled)
+	})
+
+	t.Run("Broadcast", func(t *testing.T) {
+		t.Parallel()
+		b := newFullPool(t)
+		ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+		defer cancel()
+
+		err := returns(t, func() error { return b.Broadcast(ctx, &cb.Envelope{}) })
+		require.ErrorIs(t, err, context.DeadlineExceeded)
+	})
+}

@@ -126,6 +126,9 @@ func (c *CFTBroadcaster) getConnection(ctx context.Context) (*Connection, error)
 			if err := c.connSem.Acquire(semContext, 1); err != nil {
 				logger.DebugfContext(ctx, "error while waiting: %w", err)
 				cancel()
+				if ctxErr := ctx.Err(); ctxErr != nil {
+					return nil, errors.Wrap(ctxErr, "stopped waiting for an orderer connection")
+				}
 				break
 			}
 			cancel()
