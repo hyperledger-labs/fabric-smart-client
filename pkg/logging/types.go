@@ -108,10 +108,11 @@ func (w prefix) String() string {
 	s := string(w)
 	res, _ := filterPrintable(s)
 
-	if len(res) <= 20 {
+	runes := []rune(res)
+	if len(runes) <= 20 {
 		return res
 	}
-	return fmt.Sprintf("%s~%s", res[:20], SHA256Base64([]byte(res)))
+	return fmt.Sprintf("%s~%s", string(runes[:20]), SHA256Base64([]byte(res)))
 }
 
 type printable string
