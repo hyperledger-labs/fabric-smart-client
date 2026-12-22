@@ -316,8 +316,8 @@ func (t *Transaction) AppendParameter(p []byte) {
 	t.tx.AppendParameter(p)
 }
 
-// SetParameterAt replaces the i-th parameter with p. It fails if i is not less than
-// the number of parameters.
+// SetParameterAt replaces the i-th parameter with p. It fails if there is no such
+// parameter.
 func (t *Transaction) SetParameterAt(i int, p []byte) error {
 	return t.tx.SetParameterAt(i, p)
 }
