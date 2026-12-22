@@ -220,7 +220,8 @@ func startCmd(n fscNode, setup func() error) *cobra.Command {
 // serve installs the node, runs setup, starts the node and stops it on SIGINT or SIGTERM; a
 // second signal cancels the context of that Stop, which skips the rest of the drain and the
 // waits of the teardown. It stops the node if a step fails. The cancellation of ctx does not
-// reach Stop.
+// reach Stop. Until the node has started, SIGINT and SIGTERM end the process at once, without
+// stopping the node.
 func serve(ctx context.Context, n fscNode, setup func() error) error {
 	// config path
 	configPath := os.Getenv("FSCNODE_CFG_PATH")
@@ -259,12 +260,6 @@ func serve(ctx context.Context, n fscNode, setup func() error) error {
 		defer profiler.Stop()
 	}
 
-	// Not signal.NotifyContext: it reports only the first signal, and a second one must cancel
-	// the context of n.Stop.
-	signals := make(chan os.Signal, 2)
-	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
-	defer signal.Stop(signals)
-
 	if err := start(ctx, n, setup); err != nil {
 		// Cobra's error printing is silenced; this line is the node's report of the
 		// failure.
@@ -272,6 +267,13 @@ func serve(ctx context.Context, n fscNode, setup func() error) error {
 		stop(context.WithoutCancel(ctx), n)
 		return err
 	}
+
+	// Only now: a node that waits during start-up, such as for the migration lock, must die
+	// on SIGTERM. Not signal.NotifyContext: it reports only the first signal, and a second one
+	// must cancel the context of n.Stop.
+	signals := make(chan os.Signal, 2)
+	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(signals)
 
 	logger.Infof("Started peer with ID=[%s]", n.ID())
 

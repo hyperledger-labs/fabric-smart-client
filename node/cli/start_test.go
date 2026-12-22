@@ -8,15 +8,18 @@ SPDX-License-Identifier: Apache-2.0
 package cli
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sync/atomic"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -29,6 +32,8 @@ type fakeNode struct {
 	installErr, startErr, migrateErr, cfgErr error
 	cfg                                      driver.ConfigService
 	events                                   chan string
+	// install, if set, runs in Install with Install's context.
+	install func(ctx context.Context)
 	// stop, if set, runs in Stop with Stop's context.
 	stop      func(ctx context.Context)
 	checkOnly []bool
@@ -37,8 +42,14 @@ type fakeNode struct {
 
 func newFakeNode() *fakeNode { return &fakeNode{events: make(chan string, 16)} }
 
-func (n *fakeNode) ID() string                            { n.events <- "id"; return "test-id" }
-func (n *fakeNode) Install(context.Context) error         { n.events <- "install"; return n.installErr }
+func (n *fakeNode) ID() string { n.events <- "id"; return "test-id" }
+func (n *fakeNode) Install(ctx context.Context) error {
+	n.events <- "install"
+	if n.install != nil {
+		n.install(ctx)
+	}
+	return n.installErr
+}
 func (n *fakeNode) Start(context.Context) error           { n.events <- "start"; return n.startErr }
 func (n *fakeNode) Config() (driver.ConfigService, error) { return n.cfg, n.cfgErr }
 func (n *fakeNode) Stop(ctx context.Context) error {
@@ -194,6 +205,44 @@ func TestServe_SecondSignalCancelsStop(t *testing.T) { //nolint:paralleltest // 
 	waitThenSignal(t, n)
 	require.NoError(t, serve(t.Context(), n, nil))
 	require.Equal(t, int32(1), calls.Load())
+}
+
+const blockedInstallEnv = "FSC_TEST_BLOCKED_INSTALL"
+
+// TestServeBlockedInstall runs serve with an Install that waits until its context ends, as a
+// store waiting for the migration lock does; it runs only as the child process of
+// TestServe_SignalDuringInstall.
+func TestServeBlockedInstall(t *testing.T) { //nolint:paralleltest // the child process
+	if os.Getenv(blockedInstallEnv) == "" {
+		t.Skip("runs as the child process of TestServe_SignalDuringInstall")
+	}
+	n := newFakeNode()
+	n.install = func(ctx context.Context) {
+		fmt.Println("installing")
+		<-ctx.Done()
+	}
+	_ = serve(context.Background(), n, nil)
+}
+
+// A signal while the node still installs ends the process.
+func TestServe_SignalDuringInstall(t *testing.T) {
+	t.Parallel()
+	// On timeout the context kills the child, which fails the test.
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestServeBlockedInstall$") //nolint:gosec // re-runs this test binary
+	cmd.Env = append(os.Environ(), blockedInstallEnv+"=1")
+	out, err := cmd.StdoutPipe()
+	require.NoError(t, err)
+	require.NoError(t, cmd.Start())
+	for s := bufio.NewScanner(out); s.Scan() && s.Text() != "installing"; {
+	}
+	require.NoError(t, cmd.Process.Signal(syscall.SIGTERM))
+	_, _ = io.Copy(io.Discard, out) // Wait only after the last read
+
+	var exitErr *exec.ExitError
+	require.ErrorAs(t, cmd.Wait(), &exitErr)
+	require.Equal(t, syscall.SIGTERM, exitErr.Sys().(syscall.WaitStatus).Signal(), "the node ignored SIGTERM while it installed")
 }
 
 // --check, --sql, --contract and --forget-opener become migrate options; --check and --sql only check.

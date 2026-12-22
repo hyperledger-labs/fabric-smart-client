@@ -407,6 +407,15 @@ A graceful shutdown drains the node, gives running views up to
 `fsc.shutdown.teardownTimeout`. [Graceful shutdown](../platform/view/services/shutdown.md#order)
 gives the order and what each step waits for.
 
+The node handles the signals only once it has started. Until then, during
+install, setup and start, SIGTERM ends the process at once, as for
+`node migrate`, with no shutdown: a node that waits for the Postgres migration
+lock stops on SIGTERM. So does SIGINT, unless the process was started with
+SIGINT ignored, as a non-interactive shell does for a job run with `&`. A shell
+reports such an exit as 130 for SIGINT and 143 for SIGTERM. This holds as long
+as the application installs no signal handler of its own. With
+`FSCNODE_PROFILER` set, such an exit writes no profiles.
+
 > [!NOTE]
 > The node listens for both signals with Go's `signal.Notify`. A second SIGINT
 > or SIGTERM during the shutdown skips the rest of the drain. On Windows, Ctrl+C
@@ -419,3 +428,4 @@ gives the order and what each step waits for.
 | `0`                   | Clean shutdown                                                                                                               |
 | `1`                   | Error during startup or operation                                                                                            |
 | `2`, `10` to `14`     | `node migrate` and `node peers --check`; see [`node migrate`](#node-migrate) and [`node peers --check`](#node-peers---check) |
+| `130`, `143`          | SIGINT or SIGTERM, as a shell reports it, during `node migrate`, `node peers` or before `node start` has started the node    |

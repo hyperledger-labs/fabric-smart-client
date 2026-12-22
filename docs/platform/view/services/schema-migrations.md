@@ -242,6 +242,7 @@ Keep the tool off FSC's tables:
 ## A node waits for the migration lock
 
 A waiting node logs the holder's `pid` and `application_name` every 10 seconds.
+`node start` ends on SIGTERM while it waits, as `node migrate` does.
 A holder in state `active` whose statement keeps running is a step at work, such
 as a vault rewrite; let it finish. A holder in state `idle` holds the lock
 without migrating, for example a process that hangs after a step. Look at it,
