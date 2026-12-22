@@ -5,7 +5,7 @@ SPDX-License-Identifier: Apache-2.0
 */
 
 // Package cli holds the cobra commands of a Fabric Smart Client node binary:
-//   - `node start` to install, set up and start the node and stop it on SIGINT or SIGTERM;
+//   - `node start` to install, set up and start the node and, once it has started, stop it on SIGINT or SIGTERM;
 //   - `node migrate` to prepare the schema of every store and exit; `--check` only checks it;
 //   - `node peers --check` to check that the binary can talk to the configured peers;
 //   - `version` to print the version of the binary; `--json` adds ranges and store steps.
