@@ -61,8 +61,11 @@ type RWSet interface {
 
 	// GetStateMetadata returns the metadata of key in namespace, read from where the
 	// single [GetStateOpt] in opts says, or nil if there is none. Options work as
-	// for GetState. On Chaguar the committed metadata is the field mapping this
-	// node stored for the committed value, and reading it records no read.
+	// for GetState, on the metadata. On Fabric, FromBoth returns the metadata the
+	// RWSet writes, nil if the RWSet deletes key, and otherwise the committed
+	// metadata, which a write of only the key's value keeps. On Chaguar the committed
+	// metadata is the field mapping this node stored for the committed value, and
+	// reading it records no read.
 	GetStateMetadata(ctx context.Context, namespace vstore.Namespace, key vstore.PKey, opts ...GetStateOpt) (vstore.Metadata, error)
 
 	// SetStateMetadata sets the metadata associated with an existing key-tuple <namespace, key>.

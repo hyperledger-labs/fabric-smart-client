@@ -195,9 +195,11 @@ The endorse-tx store (`fsc_default_etx`), which `fabric.Vault.StoreTransaction`
 and the endorser write and `LoadTransaction` reads, holds `TransactionEnvelope`s,
 and JSON for the transactions that do not convert. The vault stores each state's
 metadata as a protobuf `VaultMetadata`, and refuses metadata with a key that is
-not valid UTF-8. Neither store opens before its contract step 2 has run, which
-converts the JSON and gob rows that older releases wrote. Readers accept both
-forms.
+not valid UTF-8. It commits a key as Fabric does: a transaction that writes only
+the key's value keeps its metadata, one that writes only its metadata keeps its
+value, and a delete removes both. Neither store opens before its contract step
+2 has run, which converts the JSON and gob rows that older releases wrote.
+Readers accept both forms.
 Decode a loaded transaction with the network's transaction manager
 (`fabric.TransactionManager.NewTransactionFromBytes`), which accepts both forms,
 never with `json.Unmarshal`. See

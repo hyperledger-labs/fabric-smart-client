@@ -225,11 +225,15 @@ func (i *Interceptor) GetStateMetadata(ctx context.Context, namespace, key strin
 		return i.rws.MetaWriteSet.Get(namespace, key), nil
 
 	case driver.FromBoth:
-		val, err := i.GetStateMetadata(ctx, namespace, key, driver.FromIntermediate)
-		if err != nil || val != nil || i.rws.WriteSet.In(namespace, key) {
-			return val, err
+		// As Fabric commits it: the metadata the RWSet writes; none for a key the RWSet
+		// deletes, as a delete drops the key's metadata; and otherwise the committed
+		// metadata, which a write of only the key's value keeps.
+		if i.rws.MetaWriteSet.In(namespace, key) {
+			return i.rws.MetaWriteSet.Get(namespace, key), nil
 		}
-
+		if i.rws.WriteSet.In(namespace, key) && len(i.rws.WriteSet.Get(namespace, key)) == 0 {
+			return nil, nil
+		}
 		return i.GetStateMetadata(ctx, namespace, key, driver.FromStorage)
 
 	default:

@@ -453,3 +453,59 @@ func TestInterceptorReadsHonorCancelledContext(t *testing.T) {
 	_, _, err = i.GetReadAt(cancelled, "ns", 0)
 	require.ErrorIs(t, err, context.Canceled, "GetReadAt")
 }
+
+// GetStateMetadata with FromBoth reads the metadata as Fabric commits the RWSet: the metadata
+// it writes, none for a key it deletes, and otherwise the committed metadata, which a write of
+// only the key's value keeps.
+func TestGetStateMetadataFromBoth(t *testing.T) {
+	t.Parallel()
+
+	committed := map[string][]byte{"policy": []byte("committed")}
+	written := map[string][]byte{"policy": []byte("written")}
+	for name, tc := range map[string]struct {
+		write func(t *testing.T, i TxInterceptor)
+		want  map[string][]byte
+	}{
+		"value written, metadata not": {
+			write: func(t *testing.T, i TxInterceptor) {
+				t.Helper()
+				require.NoError(t, i.SetState(t.Context(), "ns", "key", []byte("new value")))
+			},
+			want: committed,
+		},
+		"metadata written": {
+			write: func(t *testing.T, i TxInterceptor) {
+				t.Helper()
+				require.NoError(t, i.SetStateMetadata(t.Context(), "ns", "key", written))
+			},
+			want: written,
+		},
+		"value and metadata written": {
+			write: func(t *testing.T, i TxInterceptor) {
+				t.Helper()
+				require.NoError(t, i.SetState(t.Context(), "ns", "key", []byte("new value")))
+				require.NoError(t, i.SetStateMetadata(t.Context(), "ns", "key", written))
+			},
+			want: written,
+		},
+		"key deleted": {
+			write: func(t *testing.T, i TxInterceptor) {
+				t.Helper()
+				require.NoError(t, i.DeleteState(t.Context(), "ns", "key"))
+			},
+			want: nil,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			qe := fake.NewQE()
+			qe.Metadata = committed
+			i := newVaultInterceptor(logging.MustGetLogger(), rwset.EmptyRWSet(), qe, fake.TxStatusStore{}, "1")
+			tc.write(t, i)
+
+			md, err := i.GetStateMetadata(t.Context(), "ns", "key", driver.FromBoth)
+			require.NoError(t, err)
+			require.Equal(t, tc.want, md)
+		})
+	}
+}
