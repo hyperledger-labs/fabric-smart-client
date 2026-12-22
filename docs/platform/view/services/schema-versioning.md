@@ -97,6 +97,27 @@ step cannot be changed in the golden file and the code together. A golden file
 that moved since the release is compared at the path that git's rename detection
 finds for it. The hash does not cover a step's `Go` function.
 
+A store outside FSC that keeps fixtures of its past releases can reuse the
+helpers the FSC fixture tests use, from the same package:
+
+- `ReadFixture(tb, dir, file)` returns a fixture file after checking it against
+  the directory's `SHA256SUMS`.
+- `FixtureVersions(tb, dir)` lists the `vX.Y.Z` directories of a fixture root.
+- `DumpPostgres(ctx, db)` returns a `Dump` of the public tables of a Postgres
+  database: columns, constraints, indexes, the tables' triggers and the
+  functions they call, and the rows, hex encoded. Its JSON form is the format of
+  the FSC Postgres fixtures.
+- `RestorePostgres(tb, db, dump)` recreates a `Dump` in an empty database: the
+  tables, their indexes and serial sequences, then the rows, then the foreign
+  keys, and then the functions and triggers, so that no trigger runs on the
+  restored rows. A column default or check constraint that calls a
+  user-defined function fails the restore, since only the functions that
+  triggers call are dumped.
+
+The dump covers tables, their triggers and the functions those triggers call.
+Views, functions that no trigger calls and the identity of identity columns,
+which are dumped as plain columns, are not dumped.
+
 A store whose databases may have received manual changes before it adopted
 versioning needs a step 1 that converges from each of them. Create the table in
 `SQL` with every column, and probe the catalog in `Go` before each change to an

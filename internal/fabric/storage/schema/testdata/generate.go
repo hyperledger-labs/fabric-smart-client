@@ -7,15 +7,15 @@ SPDX-License-Identifier: Apache-2.0
 */
 
 // generate writes the storage fixtures of one FSC release: it opens every FSC
-// store type through that release's drivers, writes the rows in fixtureRows,
-// and saves the SQLite file and the Postgres layout and rows. generate.sh runs
-// it against the release; see README.md.
+// store type through that release's drivers, writes the rows of write into the
+// SQLite file in <output dir> and the Postgres database at <postgres dsn>.
+// generate.sh runs it under dump.go, which starts Postgres and dumps it; see
+// README.md.
 package main
 
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -23,7 +23,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	_ "github.com/jackc/pgx/v5/stdlib"
 	_ "modernc.org/sqlite"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore/postgres"
@@ -35,7 +34,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	vpostgres "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres/postgrestest"
 	vsqlite "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
 )
@@ -49,10 +47,10 @@ const network, channel = "net", "ch"
 var vaultKeys = []string{"plain", "\x00Token\x00alice\x00", "end" + string(utf8.MaxRune)}
 
 func main() {
-	if len(os.Args) != 2 {
-		fail(errors.New("usage: generate <output dir>"))
+	if len(os.Args) != 3 {
+		fail(errors.New("usage: generate <output dir> <postgres dsn>"))
 	}
-	out := os.Args[1]
+	out, ds := os.Args[1], os.Args[2]
 	ctx := context.Background()
 
 	sqlitePath := filepath.Join(out, "fsc.sqlite")
@@ -96,9 +94,6 @@ func main() {
 	}
 	fail(db.Close())
 
-	terminate, ds, err := postgrestest.StartPostgres(ctx, postgrestest.ConfigFromEnv(), nil)
-	fail(err)
-	defer terminate()
 	pcp := vpostgres.NewConfigReader(storagetest.Persistences(vpostgres.Config{DataSource: ds}))
 	pdbp := vpostgres.NewDBProvider()
 	fail(write(ctx,
@@ -129,13 +124,6 @@ func main() {
 			s.vault, err = vpostgres.NewPersistence(ctx, pcp, pdbp, "", postgres.NewVaultStore, network, channel)
 			return s, err
 		}))
-	pg, err := sql.Open("pgx", ds)
-	fail(err)
-	dump, err := dumpPostgres(ctx, pg)
-	fail(err)
-	raw, err := json.MarshalIndent(dump, "", "  ")
-	fail(err)
-	fail(os.WriteFile(filepath.Join(out, "fsc.postgres.json"), append(raw, '\n'), 0o644))
 }
 
 // stores holds one store of every FSC store type.
@@ -236,106 +224,6 @@ func storeVault(ctx context.Context, vault any, txID, ns string, keys []string) 
 	}
 	err, _ := store.Call(args)[0].Interface().(error)
 	return err
-}
-
-// pgTable is the layout and the rows of one Postgres table. Values are hex
-// encoded; a nil value is SQL NULL.
-type pgTable struct {
-	Columns     []pgColumn  `json:"columns"`
-	Constraints []string    `json:"constraints"`
-	Indexes     []string    `json:"indexes"`
-	Rows        [][]*string `json:"rows"`
-}
-
-type pgColumn struct {
-	Name    string  `json:"name"`
-	Type    string  `json:"type"`
-	NotNull bool    `json:"notNull"`
-	Default *string `json:"default"`
-}
-
-// dumpPostgres returns every table of the public schema, keyed by name.
-func dumpPostgres(ctx context.Context, db *sql.DB) (map[string]*pgTable, error) {
-	tables := map[string]*pgTable{}
-	rows, err := db.QueryContext(ctx, `
-		SELECT c.relname, a.attname, format_type(a.atttypid, a.atttypmod), a.attnotnull, pg_get_expr(d.adbin, d.adrelid)
-		FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-		JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
-		LEFT JOIN pg_attrdef d ON d.adrelid = c.oid AND d.adnum = a.attnum
-		WHERE n.nspname = 'public' AND c.relkind = 'r'
-		ORDER BY c.relname, a.attnum`)
-	if err != nil {
-		return nil, err
-	}
-	for rows.Next() {
-		var table string
-		var col pgColumn
-		if err := rows.Scan(&table, &col.Name, &col.Type, &col.NotNull, &col.Default); err != nil {
-			return nil, err
-		}
-		if tables[table] == nil {
-			tables[table] = &pgTable{}
-		}
-		tables[table].Columns = append(tables[table].Columns, col)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	for name, t := range tables {
-		if t.Constraints, err = queryStrings(ctx, db, "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = $1::regclass ORDER BY contype, conname", name); err != nil {
-			return nil, err
-		}
-		if t.Indexes, err = queryStrings(ctx, db, "SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = $1 AND indexname NOT IN (SELECT conname FROM pg_constraint) ORDER BY indexname", name); err != nil {
-			return nil, err
-		}
-		cols := make([]string, len(t.Columns))
-		for i, c := range t.Columns {
-			cols[i] = "encode(convert_to(" + c.Name + "::text, 'UTF8'), 'hex')"
-			if strings.HasPrefix(c.Type, "bytea") {
-				cols[i] = "encode(" + c.Name + ", 'hex')"
-			}
-		}
-		order := make([]string, len(cols))
-		for i := range cols {
-			order[i] = fmt.Sprint(i + 1)
-		}
-		r, err := db.QueryContext(ctx, "SELECT "+strings.Join(cols, ", ")+" FROM "+name+" ORDER BY "+strings.Join(order, ", ")) //nolint:gosec // generator, fixed table names
-		if err != nil {
-			return nil, err
-		}
-		for r.Next() {
-			vals := make([]*string, len(cols))
-			ptrs := make([]any, len(cols))
-			for i := range vals {
-				ptrs[i] = &vals[i]
-			}
-			if err := r.Scan(ptrs...); err != nil {
-				return nil, err
-			}
-			t.Rows = append(t.Rows, vals)
-		}
-		if err := r.Close(); err != nil {
-			return nil, err
-		}
-	}
-	return tables, nil
-}
-
-func queryStrings(ctx context.Context, db *sql.DB, q, arg string) ([]string, error) {
-	rows, err := db.QueryContext(ctx, q, arg)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-	var out []string
-	for rows.Next() {
-		var s string
-		if err := rows.Scan(&s); err != nil {
-			return nil, err
-		}
-		out = append(out, s)
-	}
-	return out, rows.Err()
 }
 
 func fail(err error) {

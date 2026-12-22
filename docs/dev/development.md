@@ -197,7 +197,7 @@ make checks
 | `make go-fix-apply`      | applies those modernizations, in every module                                                |
 | `make docs-links`        | fails if a Markdown page other than `AGENTS.md` and `docs/agents/` links into `docs/agents/` |
 | `make license-headers`   | fails if a Go or `.proto` file git does not ignore has no `SPDX-License-Identifier` line     |
-| `make fixture-generator` | builds `internal/fabric/storage/schema/testdata/generate.go`, which `go build ./...` skips   |
+| `make fixture-generator` | builds the fixture generator (`generate.go`, `dump.go`), which `go build ./...` skips        |
 | `make docs-lint`         | runs markdownlint-cli2 in Docker on every tracked `.md` file; not part of `make checks`      |
 | `make docs-lint-fix`     | applies the fixes markdownlint can make itself; it does not wrap lines                       |
 

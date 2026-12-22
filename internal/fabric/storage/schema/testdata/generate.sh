@@ -7,7 +7,10 @@
 # generate.sh [--local] VERSION [DIR] writes the storage fixtures of FSC release
 # VERSION into DIR, by default VERSION/ next to this script: it builds and runs
 # generate.go against that release (Postgres runs in a Docker container), and
-# writes SHA256SUMS. See README.md.
+# writes SHA256SUMS. See README.md. With --local, and for a release whose tag
+# has dump.go, dump.go from this checkout starts Postgres, runs the release's
+# generate.go against it and dumps the database with migratetest.DumpPostgres;
+# v0.32.0 and v0.33.0 run their own generate.go, which dumps Postgres itself.
 #
 # The Fabric SQL drivers generate.go uses are internal from v0.32.0 on, so it
 # runs inside the FSC module: with --local in the repository checkout this script
@@ -54,13 +57,18 @@ before_v032() {
 }
 
 if $local; then
-  (cd "$root" && go run "./$rel/generate.go" "$out")
+  (cd "$root" && go run "./$rel/dump.go" "$out" "$root" go run "./$rel/generate.go" "$out")
 elif ! before_v032; then
   worktree="$work/fsc"
   git -C "$root" worktree add --quiet --detach "$worktree" "$version"
   # ponytail: assumes the tag keeps this script's directory ($rel); a later move of
   # testdata/ needs a per-release path here.
-  (cd "$worktree" && go run "./$rel/generate.go" "$out")
+  if [[ -f "$worktree/$rel/dump.go" ]]; then
+    (cd "$root" && go run "./$rel/dump.go" "$out" "$worktree" go run "./$rel/generate.go" "$out")
+  else
+    # v0.32.0 and v0.33.0 have no dump.go: their generate.go dumps Postgres itself.
+    (cd "$worktree" && go run "./$rel/generate.go" "$out")
+  fi
 else
   old=platform/fabric/services/db/driver/sql/testdata/generate.go
   git -C "$root" show "$version:$old" > "$work/main.go" 2>/dev/null ||
