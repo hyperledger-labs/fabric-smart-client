@@ -109,6 +109,19 @@ func TestSpanEvent_SanitizedWhenConfigured(t *testing.T) { //nolint:paralleltest
 	require.NotContains(t, span.Events[0].Name, "\x00")
 }
 
+func TestSpanEvent_ErrorStatusSanitizedWhenConfigured(t *testing.T) { //nolint:paralleltest // mutates the shared global config
+	logger, _ := otelTestLogger(t, zapcore.InfoLevel, true)
+	ctx, ended := recordingSpanCtx(t)
+
+	logger.ErrorwContext(ctx, "ok\x00bad")
+
+	span := ended()
+	require.Equal(t, codes.Error, span.Status.Code)
+	require.Equal(t, "[nonprintable] okbad", span.Status.Description)
+	require.Len(t, span.Events, 1)
+	require.Equal(t, span.Status.Description, span.Events[0].Name)
+}
+
 func TestSpanEvent_UnsanitizedWhenDisabledAfterCreate(t *testing.T) { //nolint:paralleltest // mutates the shared global config
 	logger, _ := otelTestLogger(t, zapcore.InfoLevel, false)
 	ctx, ended := recordingSpanCtx(t)

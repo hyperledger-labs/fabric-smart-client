@@ -34,8 +34,9 @@ type Config struct {
 	Writer io.Writer
 
 	// OtelSanitize, logging.otel.sanitize in core.yaml, removes non-printable characters
-	// from the messages recorded as span events, and prefixes such a message with
-	// "[nonprintable] ". Non-printable characters can break a tracing backend.
+	// from the messages recorded as span events and as the span status description,
+	// and prefixes such a message with "[nonprintable] ". Non-printable characters can
+	// break a tracing backend.
 	OtelSanitize bool
 
 	// ContextLogFields lists context keys to add as fields to every line written by a
