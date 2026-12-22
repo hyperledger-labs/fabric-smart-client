@@ -54,7 +54,8 @@ func (j *JSONSession) Receive(ctx context.Context, state any) error {
 }
 
 // ReceiveWithTimeout unmarshals into state the next message received within d, or before ctx
-// ends. An error reply returns RejectionError's error.
+// ends. If the session closes first, the error wraps ErrClosed. An error reply returns
+// RejectionError's error.
 func (j *JSONSession) ReceiveWithTimeout(ctx context.Context, state any, d time.Duration) error {
 	raw, err := j.ReceiveRawWithTimeout(ctx, d)
 	if err != nil {
@@ -73,8 +74,8 @@ func (j *JSONSession) ReceiveRaw(ctx context.Context) ([]byte, error) {
 }
 
 // ReceiveRawWithTimeout returns the payload of the next message received within d, or before
-// ctx ends. If ctx ends first, the error wraps ctx.Err(). An error reply returns RejectionError's
-// error.
+// ctx ends. If ctx ends first, the error wraps ctx.Err(); if the session closes first, it wraps
+// ErrClosed. An error reply returns RejectionError's error.
 func (j *JSONSession) ReceiveRawWithTimeout(ctx context.Context, d time.Duration) ([]byte, error) {
 	timeoutCtx, cancel := context.WithTimeout(ctx, d)
 	defer cancel()
@@ -83,7 +84,10 @@ func (j *JSONSession) ReceiveRawWithTimeout(ctx context.Context, d time.Duration
 	ch := j.s.Receive()
 	var raw []byte
 	select {
-	case msg := <-ch:
+	case msg, ok := <-ch:
+		if !ok {
+			return nil, errors.Wrapf(ErrClosed, "session [%s] receive channel is closed", j.Info().ID)
+		}
 		if msg == nil {
 			return nil, errors.Errorf("received message is nil on session [%s]", j.Info().ID)
 		}

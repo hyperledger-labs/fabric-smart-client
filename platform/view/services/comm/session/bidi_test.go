@@ -91,7 +91,26 @@ func TestLocalBidirectionalChannel_CloseReceive(t *testing.T) {
 	require.NoError(t, err)
 	left := ch.LeftSession()
 	left.Close()
-	require.Nil(t, left.Receive())
+	recv := left.Receive()
+	require.NotNil(t, recv)
+	_, ok := <-recv
+	require.False(t, ok, "a closed session's receive channel must be closed")
+}
+
+// Every wait helper reports a closed in-process session as ErrClosed, right away.
+func TestLocalBidirectionalChannel_WaitOnClosed(t *testing.T) {
+	t.Parallel()
+	ch, err := NewLocalBidirectionalChannel("ctx")
+	require.NoError(t, err)
+	left := ch.LeftSession()
+	left.Close()
+
+	_, err = ReadMessage(t.Context(), left, time.Minute)
+	require.ErrorIs(t, err, ErrClosed)
+	_, _, err = ReadFirstMessage(&mockContext{s: left})
+	require.ErrorIs(t, err, ErrClosed)
+	_, err = newJSONSession(left).ReceiveRawWithTimeout(t.Context(), time.Minute)
+	require.ErrorIs(t, err, ErrClosed)
 }
 
 func TestLocalBidirectionalChannel_SendAfterClose(t *testing.T) {
@@ -101,8 +120,7 @@ func TestLocalBidirectionalChannel_SendAfterClose(t *testing.T) {
 	left := ch.LeftSession()
 	left.Close()
 	err = left.Send(t.Context(), []byte("data"))
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "session is closed")
+	require.ErrorIs(t, err, ErrClosed)
 }
 
 func TestLocalBidirectionalChannel_SendErrorAfterClose(t *testing.T) {
@@ -112,8 +130,7 @@ func TestLocalBidirectionalChannel_SendErrorAfterClose(t *testing.T) {
 	left := ch.LeftSession()
 	left.Close()
 	err = left.SendError(t.Context(), []byte("data"))
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "session is closed")
+	require.ErrorIs(t, err, ErrClosed)
 }
 
 func TestLocalBidirectionalChannel_Info(t *testing.T) {
@@ -153,4 +170,81 @@ func TestLocalBidirectionalChannel_SendWithCancelledContext(t *testing.T) {
 	cancel()
 	err = ch.LeftSession().Send(ctx, []byte("data"))
 	require.Error(t, err)
+}
+
+// Close ends a read that is already waiting on the session.
+func TestLocalBidirectionalChannel_CloseWakesReader(t *testing.T) {
+	t.Parallel()
+	ch, err := NewLocalBidirectionalChannel("ctx")
+	require.NoError(t, err)
+	left := ch.LeftSession()
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := ReadMessage(t.Context(), left, time.Minute)
+		done <- err
+	}()
+	time.Sleep(10 * time.Millisecond)
+	left.Close()
+
+	select {
+	case err := <-done:
+		require.ErrorIs(t, err, ErrClosed)
+	case <-time.After(5 * time.Second):
+		require.FailNow(t, "the read waited for its timeout instead of ending on Close")
+	}
+}
+
+// Closing one end fails the other end's sends to it, including one waiting for buffer room,
+// and leaves the other direction open.
+func TestLocalBidirectionalChannel_CloseFailsPeerSend(t *testing.T) {
+	t.Parallel()
+	ch, err := NewLocalBidirectionalChannel("ctx")
+	require.NoError(t, err)
+	left, right := ch.LeftSession(), ch.RightSession()
+
+	for i := range 10 {
+		require.NoError(t, left.Send(t.Context(), []byte{byte(i)}))
+	}
+	require.NoError(t, right.Send(t.Context(), []byte("before close")))
+	done := make(chan error, 1)
+	go func() { done <- left.Send(t.Context(), []byte("blocked")) }()
+	time.Sleep(10 * time.Millisecond)
+	right.Close()
+
+	select {
+	case err := <-done:
+		require.ErrorIs(t, err, ErrClosed)
+	case <-time.After(5 * time.Second):
+		require.FailNow(t, "the send stayed blocked after the other end closed")
+	}
+	require.ErrorIs(t, left.SendError(t.Context(), []byte("after close")), ErrClosed)
+	require.False(t, left.Info().Closed)
+
+	msg, err := ReadMessage(t.Context(), left, time.Second)
+	require.NoError(t, err)
+	require.Equal(t, []byte("before close"), msg)
+}
+
+// Close ends the session's own send that is waiting for buffer room.
+func TestLocalBidirectionalChannel_CloseFailsOwnSend(t *testing.T) {
+	t.Parallel()
+	ch, err := NewLocalBidirectionalChannel("ctx")
+	require.NoError(t, err)
+	left := ch.LeftSession()
+
+	for i := range 10 {
+		require.NoError(t, left.Send(t.Context(), []byte{byte(i)}))
+	}
+	done := make(chan error, 1)
+	go func() { done <- left.Send(t.Context(), []byte("blocked")) }()
+	time.Sleep(10 * time.Millisecond)
+	left.Close()
+
+	select {
+	case err := <-done:
+		require.ErrorIs(t, err, ErrClosed)
+	case <-time.After(5 * time.Second):
+		require.FailNow(t, "the send stayed blocked after its session closed")
+	}
 }

@@ -9,7 +9,7 @@ package session
 import (
 	"context"
 	"encoding/base64"
-	"sync/atomic"
+	"sync"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/nonce"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
@@ -18,6 +18,10 @@ import (
 
 // LocalBidirectionalChannel is a bidirectional channel that is used to simulate
 // a session between two views (let's call them L and R) running in the same process.
+// Closing one session closes only that end, as with a network session. The channel its Receive
+// returns is closed, which also ends a read already waiting on it. Its own sends, and the other
+// session's sends to it, return an error wrapping ErrClosed. The other session can still read
+// what was sent to it before.
 type LocalBidirectionalChannel struct {
 	left  view.Session
 	right view.Session
@@ -30,26 +34,24 @@ func NewLocalBidirectionalChannel(contextID string) (*LocalBidirectionalChannel,
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to generate session ID")
 	}
-	lr := make(chan *view.Message, 10)
-	rl := make(chan *view.Message, 10)
+	lr := newPipe()
+	rl := newPipe()
 
 	info := view.SessionInfo{
 		ID: base64.StdEncoding.EncodeToString(ID),
 	}
 	return &LocalBidirectionalChannel{
 		left: &localSession{
-			name:         "left",
-			contextID:    contextID,
-			info:         info,
-			readChannel:  rl,
-			writeChannel: lr,
+			contextID: contextID,
+			info:      info,
+			in:        rl,
+			out:       lr,
 		},
 		right: &localSession{
-			name:         "right",
-			contextID:    contextID,
-			info:         info,
-			readChannel:  lr,
-			writeChannel: rl,
+			contextID: contextID,
+			info:      info,
+			in:        lr,
+			out:       rl,
 		},
 	}, nil
 }
@@ -64,77 +66,103 @@ func (c *LocalBidirectionalChannel) RightSession() view.Session {
 	return c.right
 }
 
-// localSession is a local session that is used to simulate a session between two views.
-// It has a read channel and a write channel.
-type localSession struct {
-	name         string
-	contextID    string
-	info         view.SessionInfo
-	readChannel  chan *view.Message
-	writeChannel chan *view.Message
-	closed       atomic.Bool
+// pipe carries messages one way. The session that reads it closes it.
+type pipe struct {
+	ch   chan *view.Message
+	done chan struct{}
+	// mu is held for reading by a send and for writing by close, so ch is never closed
+	// under a send.
+	mu   sync.RWMutex
+	once sync.Once
 }
 
-func (s *localSession) Info() view.SessionInfo {
-	info := s.info
-	info.Closed = s.closed.Load()
-	return info
+func newPipe() *pipe {
+	return &pipe{ch: make(chan *view.Message, 10), done: make(chan struct{})}
 }
 
-func (s *localSession) Send(ctx context.Context, payload []byte) error {
-	if s.closed.Load() {
-		return errors.New("session is closed")
-	}
-
+func (p *pipe) closed() bool {
 	select {
-	case <-ctx.Done():
-		return ctx.Err()
+	case <-p.done:
+		return true
 	default:
+		return false
+	}
+}
+
+// send waits for buffer room until ctx ends, and fails with ErrClosed if the pipe is closed or
+// closes in the meantime, or if the sending session closes, which closes senderDone.
+func (p *pipe) send(ctx context.Context, msg *view.Message, senderDone <-chan struct{}) error {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	if !p.closed() {
 		select {
-		case s.writeChannel <- &view.Message{
-			SessionID:    s.info.ID,
-			ContextID:    s.contextID,
-			FromEndpoint: s.info.RemoteEndpoint,
-			FromPKID:     s.info.RemotePKID,
-			Status:       view.OK,
-			Payload:      payload,
-			Ctx:          ctx,
-		}:
+		case p.ch <- msg:
 			return nil
+		case <-p.done:
+		case <-senderDone:
 		case <-ctx.Done():
 			return ctx.Err()
 		}
 	}
+	return errors.Wrapf(ErrClosed, "session [%s] is closed", msg.SessionID)
+}
+
+// close releases the sends waiting for buffer room, then closes ch.
+func (p *pipe) close() {
+	p.once.Do(func() {
+		close(p.done)
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		close(p.ch)
+	})
+}
+
+// localSession is a local session that is used to simulate a session between two views.
+// It reads from in and writes to out, the other session's in.
+type localSession struct {
+	contextID string
+	info      view.SessionInfo
+	in        *pipe
+	out       *pipe
+}
+
+func (s *localSession) Info() view.SessionInfo {
+	info := s.info
+	info.Closed = s.in.closed()
+	return info
+}
+
+func (s *localSession) Send(ctx context.Context, payload []byte) error {
+	return s.sendWithStatus(ctx, payload, view.OK)
 }
 
 func (s *localSession) SendError(ctx context.Context, payload []byte) error {
-	if s.closed.Load() {
-		return errors.New("session is closed")
-	}
+	return s.sendWithStatus(ctx, payload, view.ERROR)
+}
 
-	select {
-	case s.writeChannel <- &view.Message{
+func (s *localSession) sendWithStatus(ctx context.Context, payload []byte, status int32) error {
+	if s.in.closed() {
+		return errors.Wrapf(ErrClosed, "session [%s] is closed", s.info.ID)
+	}
+	// A cancelled ctx fails even when the buffer has room.
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return s.out.send(ctx, &view.Message{
 		SessionID:    s.info.ID,
 		ContextID:    s.contextID,
 		FromEndpoint: s.info.RemoteEndpoint,
 		FromPKID:     s.info.RemotePKID,
-		Status:       view.ERROR,
+		Status:       status,
 		Payload:      payload,
 		Ctx:          ctx,
-	}:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
+	}, s.in.done)
 }
 
 func (s *localSession) Receive() <-chan *view.Message {
-	if s.closed.Load() {
-		return nil
-	}
-	return s.readChannel
+	return s.in.ch
 }
 
 func (s *localSession) Close() {
-	s.closed.Store(true)
+	s.in.close()
 }

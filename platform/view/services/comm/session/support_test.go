@@ -66,7 +66,7 @@ func TestReadMessageClosedChannel(t *testing.T) {
 	close(ch)
 
 	_, err := ReadMessage(t.Context(), &mockSession{ch: ch}, 50*time.Millisecond)
-	require.EqualError(t, err, "session receive channel is closed")
+	require.ErrorIs(t, err, ErrClosed)
 }
 
 func TestReadFirstMessageClosedChannel(t *testing.T) {
@@ -76,7 +76,7 @@ func TestReadFirstMessageClosedChannel(t *testing.T) {
 
 	ctx := &mockContext{s: &mockSession{ch: ch}}
 	_, _, err := ReadFirstMessage(ctx)
-	require.EqualError(t, err, "session receive channel is closed")
+	require.ErrorIs(t, err, ErrClosed)
 }
 
 func TestReadMessageNilChannel(t *testing.T) {
