@@ -121,7 +121,8 @@ func (h *host) NewStream(ctx context.Context, info driver.StreamInfo) (driver.P2
 	return stream, nil
 }
 
-// Retire implements commhost.RetiringHost when the stream provider caches websockets.
+// Retire implements [driver.RetiringHost] by retiring the stream provider's cached websockets
+// to peerID, if the provider caches them.
 func (h *host) Retire(peerID driver.PeerID) {
 	if h.client == nil {
 		return

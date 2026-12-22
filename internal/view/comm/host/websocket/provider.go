@@ -79,45 +79,27 @@ func (f *hostFactory) NewHost(context.Context) (driver.P2PHost, error) {
 		return nil, errors.Wrap(err, "failed to create p2p host")
 	}
 	return &hostWrapper{
-		P2PHost:         h,
+		host:            h,
 		endpointService: f.endpointService,
 		nodeID:          nodeID,
 	}, nil
 }
 
+// hostWrapper is the host hostFactory.NewHost returns: a host that also publishes its listen
+// address to the endpoint service when it starts.
 type hostWrapper struct {
-	driver.P2PHost
+	*host
 	endpointService endpointService
 	nodeID          string
 }
 
-func (h *hostWrapper) ID() string {
-	idHost, ok := h.P2PHost.(interface{ ID() string })
-	if !ok {
-		panic(errors.Errorf("unexpected P2PHost type [%T]: missing ID()", h.P2PHost))
-	}
-	return idHost.ID()
-}
-
-func (h *hostWrapper) Addr() string {
-	addrHost, ok := h.P2PHost.(interface{ Addr() string })
-	if !ok {
-		panic(errors.Errorf("unexpected P2PHost type [%T]: missing Addr()", h.P2PHost))
-	}
-	return addrHost.Addr()
-}
-
 func (h *hostWrapper) Start(ctx context.Context, newStreamCallback func(stream driver.P2PStream)) error {
-	if err := h.P2PHost.Start(ctx, newStreamCallback); err != nil {
+	if err := h.host.Start(ctx, newStreamCallback); err != nil {
 		return err
 	}
 
 	// Update the endpoint service with the actual address
-	addrHost, ok := h.P2PHost.(interface{ Addr() string })
-	if !ok {
-		panic(errors.Errorf("unexpected P2PHost type [%T]: missing Addr()", h.P2PHost))
-	}
-	actualAddr := addrHost.Addr()
+	actualAddr := h.Addr()
 	logger.Infof("Updating endpoint service for node [%s] with actual address [%s]", h.nodeID, actualAddr)
 	_, err := h.endpointService.UpdateResolver(ctx, endpoint.ResolverSpec{Name: h.nodeID, Addresses: map[string]string{string(endpoint.P2PPort): actualAddr}, ID: []byte(h.nodeID)})
 	if err != nil {
