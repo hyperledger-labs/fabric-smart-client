@@ -20,9 +20,8 @@ var ErrTxNotFound = errors.New("tx not found")
 
 // ErrFinalityTimeout signals that waiting for transaction finality timed out.
 //
-// On a Fabric network, IsFinal returns an error that wraps it and names the
-// last known status of the transaction when the channel's finality timeout
-// elapses.
+// IsFinal returns an error that wraps it and names the last known status of the
+// transaction when no verdict arrives within the driver's finality timeout.
 var ErrFinalityTimeout = errors.New("finality timeout")
 
 // ErrTransactionInvalid signals that a transaction has status Invalid, for
