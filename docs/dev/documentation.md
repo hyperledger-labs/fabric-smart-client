@@ -177,6 +177,75 @@ rules a tool cannot check.
 - Use an image only when showing is clearer than describing. Its alt text
   describes what the image shows and repeats any text in it.
 
+### Diagrams
+
+A diagram is drawn with the tool that suits its kind:
+
+- **Architecture, layer and topology pictures** are drawn in
+  [draw.io](https://www.drawio.com/). Placement, layers and grouping carry
+  their meaning, and draw.io gives control over them.
+- **Sequences, flows, decision trees, state charts and timelines** are
+  [Mermaid](https://mermaid.js.org/) blocks inline in the page. GitHub renders
+  them, adapts them to its light and dark themes, and their source is reviewed
+  like any other text.
+
+A draw.io diagram is two files in `docs/imgs/`: `<name>.drawio`, the source,
+and `<name>.svg`, the image the page shows. The name says what the picture
+shows (`fsc-overview`, `view-platform`), not which page uses it. Save the
+source uncompressed (File → Properties, clear Compressed) so that a change to
+it can be reviewed in the diff. After every change, export the image with the
+draw.io desktop app's command line:
+
+```bash
+drawio -x -f svg --theme light -b 10 -o docs/imgs/<name>.svg docs/imgs/<name>.drawio
+```
+
+`--theme light` fixes the colours. The default, `auto`, follows the reader's
+operating system rather than their GitHub theme, so the two can disagree.
+
+Every draw.io diagram follows the same style:
+
+- The page background is white (`#FFFFFF`), so the image reads the same on
+  GitHub's light and dark themes.
+- Labels are plain text: no HTML labels and no word wrap, which make the export
+  use `foreignObject`, which some viewers do not show. Break long labels by
+  hand.
+- Font Helvetica, 12 pt for labels and 14 pt bold for group titles, nested
+  groups included, text
+  `#333333`. The page heading is the title; the image has none.
+- Boxes have square corners, no shadows, gradients, icons or logos.
+- A box's fill says what it is:
+
+  | Role                                         | Fill      | Stroke              |
+  | -------------------------------------------- | --------- | ------------------- |
+  | FSC component                                | `#DAE8FC` | `#6C8EBF`           |
+  | Driver or extension point                    | `#FFF2CC` | `#D6B656`           |
+  | Application code                             | `#D5E8D4` | `#82B366`           |
+  | External system (Fabric, Chaguar, databases) | `#F5F5F5` | `#666666`           |
+  | Group or boundary                            | none      | `#999999`, dashed   |
+  | Note: text without a box                     | none      | none                |
+
+- Edges are 1 px `#333333`, orthogonal, with a block arrowhead. Label an edge
+  only when its meaning is not obvious.
+- Names in boxes are the names the code and the documentation use.
+
+These are the draw.io style strings for each role (Edit → Edit Style):
+
+```text
+fsc:      rounded=0;html=0;shadow=0;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontFamily=Helvetica;fontSize=12;fontColor=#333333;
+driver:   rounded=0;html=0;shadow=0;fillColor=#FFF2CC;strokeColor=#D6B656;fontFamily=Helvetica;fontSize=12;fontColor=#333333;
+app:      rounded=0;html=0;shadow=0;fillColor=#D5E8D4;strokeColor=#82B366;fontFamily=Helvetica;fontSize=12;fontColor=#333333;
+external: rounded=0;html=0;shadow=0;fillColor=#F5F5F5;strokeColor=#666666;fontFamily=Helvetica;fontSize=12;fontColor=#333333;
+group:    rounded=0;html=0;shadow=0;fillColor=none;strokeColor=#999999;dashed=1;fontFamily=Helvetica;fontSize=14;fontStyle=1;fontColor=#333333;verticalAlign=top;align=left;spacingLeft=8;spacingTop=4;
+note:     rounded=0;html=0;shadow=0;fillColor=none;strokeColor=none;fontFamily=Helvetica;fontSize=12;fontColor=#333333;
+edge:     edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1;fontFamily=Helvetica;fontSize=12;fontColor=#333333;labelBackgroundColor=#FFFFFF;
+```
+
+A Mermaid diagram keeps GitHub's default theme: no `%%{init}%%` block and no
+colours of its own, so that it follows the reader's theme. It starts with
+`accTitle:` and `accDescr:`, which give it a title and a description for
+screen readers, as alt text does for an image.
+
 ### Checking a page
 
 Run `make docs-lint` before committing a change to Markdown; `make checks` does

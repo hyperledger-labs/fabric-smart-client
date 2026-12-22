@@ -14,7 +14,26 @@ in [Benchmark Architecture](#benchmark-architecture).
 The benchmark suite follows a layered architecture to systematically measure
 overhead at each level of the stack:
 
-![Benchmark Architecture](benchmark_architecture.drawio.png)
+![Three benchmark layers, each adding a part of the stack. Pure workloads
+(baseline): noop (minimal), cpu (CPU burn), ecdsa (CPU + allocations) and echo
+(I/O). Adding the gRPC stack gives workloads + gRPC stack: local baseline gRPC,
+local FSC gRPC implementation and remote client-server. Adding the FSC node
+runtime gives workloads + gRPC + FSC node runtime: the direct view API without a
+view factory, the local gRPC view API with a view factory and the remote gRPC
+view API.](benchmark_architecture.svg)
+
+- **Pure workloads**: the View benchmarks (`BenchmarkECDSASign`, etc.) measure
+  raw workload TPS without any overhead.
+- **Workloads + gRPC stack**: `BenchmarkGRPCBaseline`, `BenchmarkGRPCImpl` and
+  `BenchmarkRemote` invoke all workloads through a gRPC client and measure the
+  gRPC overhead (serialization, RPC, network). The local ones are Go
+  microbenchmarks. Baseline against FSC implementation gives the gRPC
+  implementation overhead, local against remote the network overhead.
+- **Workloads + gRPC + FSC node runtime**: `BenchmarkAPI`, `BenchmarkAPIGRPC`
+  and `BenchmarkAPIGRPCRemote` run all workloads through the FSC node runtime
+  and measure its overhead (view execution, session management, identity). The
+  local ones are Go microbenchmarks. API against gRPC gives the gRPC overhead in
+  the FSC context, local against remote the network and FSC overhead.
 
 ### 1. View workloads (`views/`)
 

@@ -2,21 +2,27 @@
 
 This is the `Fabric SDK` stack:
 
-![Fabric SDK stack](../../imgs/fabric-sdk.png)
+![The Fabric SDK stack, top to bottom: the services for endorser transactions
+(services/endorser), state-based transactions (services/state), chaincode
+(services/chaincode) and delivery (services/delivery); the Fabric API
+(platform/fabric); the Driver API (platform/fabric/driver); and its two
+implementations, the Fabric driver (driver: fabric, the default) and the
+Chaguar driver of the Chaguar platform (driver: chaguar)](../../imgs/fabric-sdk.svg)
 
 It consists of the following layers:
 
-- `Services` (light-blue boxes): Services offer access to Fabric-specific
-  functionality, such as transaction endorsement, state-based endorsement, and
-  the execution of Chaincode.
+- `Services`: Services offer access to Fabric-specific functionality, such as
+  transaction endorsement, state-based endorsement, the execution of Chaincode
+  and block delivery.
 - `Fabric API`: This API follows the same abstraction paradigm as the `View API`
   but provides Fabric-specific functionality to enable `FSC nodes` to
   communicate with Fabric. Even though this API is specific for Fabric, it
   abstracts away certain details when dealing with a specific Fabric version.
 - `Driver API`: This API translates the `Fabric API` to a concrete driver
   implementation.
-- `Driver Implementations`: The Fabric SDK comes with a driver implementation
-  for Fabric V2+.
+- `Driver Implementations`: The Fabric driver, for any Fabric version from v2
+  on, and the Chaguar driver of the [Chaguar platform](../chaguar/README.md)
+  (see [Fabric platform driver architecture](drivers.md)).
 
 ## Messages between nodes
 

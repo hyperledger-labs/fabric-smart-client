@@ -61,6 +61,28 @@ It can be split into three phases:
   - (iii) The ledger update phase runs last, in which the block is appended to
     the locally stored ledger, and the blockchain state is updated.
 
+```mermaid
+sequenceDiagram
+    accTitle: Fabric transaction flow
+    accDescr: In the execution phase a client sends a proposal to the endorsers, which simulate it and send back endorsements. In the ordering phase the client submits the transaction to the ordering service. In the validation phase the ordering service delivers blocks to the peers, which check the endorsement policy and read-write conflicts and update the ledger.
+    participant C as Client
+    participant E as Endorsers
+    participant O as Ordering service
+    participant P as Peers
+    Note over C,E: Execution phase
+    C->>E: Signed proposal
+    E->>E: Simulate the chaincode, sign the RWSet
+    E-->>C: Endorsements
+    C->>C: Collect endorsements until the policy holds
+    Note over C,O: Ordering phase
+    C->>O: Transaction with endorsements
+    Note over O,P: Validation phase
+    O->>P: Block
+    P->>P: (i) Evaluate endorsement policies
+    P->>P: (ii) Check read-write conflicts
+    P->>P: (iii) Append block, update state
+```
+
 Notice that, each phase is essentially an interactive protocol, executed by
 given parties, used to achieve a specific goal. Two properties of this protocol
 shape the design of FSC:
@@ -137,7 +159,11 @@ node connects to one or more **trusted** Fabric peers to learn about the status
 of the Fabric network (transactions committed, events, discovery, and so on...).
 Here is a pictorial representation of these networks.
 
-![networks.png](imgs/networks.png)
+![An FSC network of four FSC nodes, Alice, Bob, Charlie and Approver, where any
+node opens sessions to any other. Alice and Bob connect to a trusted peer of
+Org1, Charlie and Approver to a trusted peer of Org2, and the FSC nodes submit
+transactions to the ordering service of the Fabric
+network](imgs/fsc-networks.svg)
 
 Then, a network node running FSC is a **Business Party** at the
 Application/Business Layer. Business Parties run Views to orchestrate a Business
@@ -149,10 +175,17 @@ business process is started by an **initiator view**.
 
 The Fabric Smart Client consists of **platforms** to support different DLT
 backends. Each platform exposes a coherent set of API to address specific tasks.
-A platform SDK bundles the platform specific features and implementations. FSC
-comes with the following SDKs:
+A platform SDK bundles the platform specific features and implementations. An
+FSC node runs the SDKs of the platforms it needs, on top of drivers for
+storage, keys and transport:
 
-![stack.png](imgs/stack.png)
+![An FSC node: application views on the Chaguar, Fabric and View platforms,
+above the storage drivers (memory, SQLite, PostgreSQL), the KMS drivers and the
+P2P hosts (WebSocket, libp2p). A client or administrator calls the node over
+gRPC or REST; the Chaguar platform connects to a Chaguar network (committer,
+orderer), the Fabric platform to a Fabric network (peers, ordering service),
+the P2P hosts to other FSC nodes, the storage drivers to a database and the KMS
+drivers to an HSM or KMS](imgs/fsc-overview.svg)
 
 - The [`View platform`](platform/view/README.md) is the core of the FSC. It
   offers API and services to allow FSC nodes:
@@ -219,7 +252,28 @@ on which to invoke the chaincode, and then submitting a Fabric transaction.
 Here is the pictorial representation of the business process Alice and Bob
 execute.
 
-![chaincode_based_example.png](imgs/chaincode_based_example.png)
+```mermaid
+sequenceDiagram
+    accTitle: Chaincode-based example
+    accDescr: Alice prepares the chaincode input D for transaction ID TX-ID and sends it to Bob, who validates it, adds his input and sends back D'. Alice validates D', invokes the chaincode on the endorsers, collects the endorsements, assembles the Fabric transaction and sends it to the ordering service. Both wait for the finality of TX-ID.
+    participant A as Alice
+    participant B as Bob
+    participant E as Chaincode's endorsers
+    participant O as Fabric ordering service
+    Note over A,B: Business logic
+    A->>A: Prepare chaincode input D for TX-ID
+    A->>B: Send (TX-ID, D) and collect input
+    B->>B: Validate D, add Bob's input: D'
+    B-->>A: Send back D'
+    A->>A: Validate D'
+    Note over B: Wait for finality of TX-ID
+    Note over A,O: Endorsement interactive protocol
+    A->>E: Invoke chaincode on D with TX-ID
+    E-->>A: Endorsements
+    A->>A: Assemble Fabric transaction Tx (with TX-ID)
+    A->>O: Send Tx to ordering
+    Note over A: Wait for finality of TX-ID
+```
 
 Step by step:
 
@@ -250,7 +304,29 @@ to inspect the transaction and then decide if to endorse it.
 Here is the pictorial representation of the business process Alice and Bob
 execute.
 
-![approvers_based_example.png](imgs/approvers_based_example.png)
+```mermaid
+sequenceDiagram
+    accTitle: Approvers-based example
+    accDescr: Alice prepares a transaction Tx with her leg and signs it, and sends it to Bob, who validates it, adds his leg, signs and sends back Tx'. Alice validates Tx' and sends it to the approvers, who inspect and validate it and sign it if it is valid. Alice sends the signed Tx' to the Fabric ordering service. Both wait for the finality of Tx'.
+    participant A as Alice
+    participant B as Bob
+    participant AP as Approvers
+    participant O as Fabric ordering service
+    Note over A,B: Business logic
+    A->>A: Prepare Tx with Alice's leg, sign Tx
+    A->>B: Send Tx and collect Bob's leg
+    B->>B: Validate Tx, add Bob's leg: Tx', sign Tx'
+    B-->>A: Send back Tx'
+    A->>A: Validate Tx'
+    Note over B: Wait for finality of Tx'
+    Note over A,O: Approver interactive protocol
+    A->>AP: Send Tx' for approval
+    AP->>AP: Inspect and validate Tx'
+    AP->>AP: Sign if valid, otherwise reject
+    AP-->>A: Tx' signed
+    A->>O: Send Tx' to ordering
+    Note over A: Wait for finality of Tx'
+```
 
 Step by step:
 
