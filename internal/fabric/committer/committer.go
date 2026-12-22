@@ -662,7 +662,9 @@ func unmarshalTxs(block *cb.Block) ([]CommitTx, error) {
 // IsFinal waits until the transaction txID is final, or until ctx is done. It
 // returns nil if the transaction is valid, and an error wrapping
 // [driver.ErrTransactionInvalid] if the vault, a finality event or the peer
-// asked for a transaction the vault does not know reports it invalid.
+// asked for a transaction the vault does not know reports it invalid. If ctx is
+// done first, it returns an error wrapping ctx's error; if the channel's
+// finality timeout elapses, one wrapping [driver.ErrFinalityTimeout].
 func (c *Committer) IsFinal(ctx context.Context, txID string) error {
 	c.logger.Debugf("Is [%s] final?", txID)
 
