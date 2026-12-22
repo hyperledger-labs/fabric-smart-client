@@ -1448,3 +1448,36 @@ func TestCollectEndorsementsView_RejectsResultsWhenOwnAreEmpty(t *testing.T) {
 	require.ErrorContains(t, err, "received different results")
 	require.Zero(t, f.tx.AppendProposalResponseCallCount())
 }
+
+// TestCollectViews_RejectUnverifiedOwnEndorsement checks that both views reject an
+// endorsement that names the party itself, so it passes the binding check, but that no
+// verifier provider verifies, and that they append nothing.
+func TestCollectViews_RejectUnverifiedOwnEndorsement(t *testing.T) {
+	t.Parallel()
+	forged := func() *fdrivermock.ProposalResponse {
+		pr := validResponse("bob", "results")
+		pr.VerifyEndorsementReturns(errors.New("bad signature"))
+		return pr
+	}
+	t.Run("sequential", func(t *testing.T) {
+		t.Parallel()
+		f := newCollectFixture(t)
+		f.tm.NewProposalResponseFromBytesReturns(forged(), nil)
+		f.reply(t, []byte("resp"))
+
+		_, err := f.view.Call(f.ctx)
+		require.ErrorContains(t, err, "failed to verify signature")
+		require.Zero(t, f.tx.AppendProposalResponseCallCount())
+	})
+	t.Run("parallel", func(t *testing.T) {
+		t.Parallel()
+		f := newParallelEndorsementFixture(nil)
+		f.ft.AppendVerifierProvider(&fdrivermock.VerifierProvider{})
+		f.answerWith(t, []byte("bob"), []byte("resp"))
+		f.tm.NewProposalResponseFromBytesReturns(forged(), nil)
+
+		_, err := NewParallelCollectEndorsementsOnProposalView(f.ft, []byte("bob")).WithTimeout(time.Second).Call(f.ctx)
+		require.ErrorContains(t, err, "failed to verify signature")
+		require.Zero(t, f.tx.AppendProposalResponseCallCount())
+	})
+}
