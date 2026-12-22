@@ -1293,3 +1293,16 @@ func TestTransaction_CancelledContext(t *testing.T) {
 		require.ErrorIs(t, f.tx.StoreTransient(cancelled), context.Canceled)
 	})
 }
+
+// SetParameterAt fails for an index outside the parameters and replaces the
+// parameter at an index inside them.
+func TestTransaction_SetParameterAtBounds(t *testing.T) {
+	t.Parallel()
+	tx := &transaction.Transaction{TParameters: [][]byte{[]byte("a"), []byte("b")}}
+
+	for _, i := range []int{-1, 2} {
+		require.Error(t, tx.SetParameterAt(i, []byte("x")), "index %d", i)
+	}
+	require.NoError(t, tx.SetParameterAt(1, []byte("x")))
+	require.Equal(t, [][]byte{[]byte("a"), []byte("x")}, tx.TParameters)
+}
