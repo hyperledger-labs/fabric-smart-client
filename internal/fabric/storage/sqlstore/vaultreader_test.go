@@ -371,6 +371,22 @@ func TestUpsertStates_Delete(t *testing.T) {
 	require.Equal(t, []any{"ns", "k1", []byte(nil), driver.RawVersion(nil), []byte{}}, statements[0].Params)
 }
 
+// A delete clears the metadata even when the transaction also writes it, as
+// Fabric commits a delete.
+func TestUpsertStates_DeleteWithMetadata(t *testing.T) {
+	t.Parallel()
+	store, _ := newVaultMockT(t)
+
+	statements, err := store.UpsertStatements(fstore.VaultWrites{
+		"ns": {"k1": driver.VaultValue{Raw: nil, Version: []byte("1")}},
+	}, fstore.VaultMetaWrites{
+		"ns": {"k1": fstore.VaultMetadataValue{Metadata: map[string][]byte{"m": []byte("v")}, Version: []byte("1")}},
+	})
+	require.NoError(t, err)
+	require.Len(t, statements, 1)
+	require.Equal(t, []any{"ns", "k1", []byte(nil), driver.RawVersion(nil), []byte{}}, statements[0].Params)
+}
+
 // A metadata write with no matching value write still produces a row, via the
 // second loop over metaWrites, and keeps the stored value on a conflict.
 func TestUpsertStates_MetaOnly(t *testing.T) {

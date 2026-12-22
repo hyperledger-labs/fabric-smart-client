@@ -495,6 +495,14 @@ func TestGetStateMetadataFromBoth(t *testing.T) {
 			},
 			want: nil,
 		},
+		"key deleted, metadata written": {
+			write: func(t *testing.T, i TxInterceptor) {
+				t.Helper()
+				require.NoError(t, i.SetStateMetadata(t.Context(), "ns", "key", written))
+				require.NoError(t, i.DeleteState(t.Context(), "ns", "key"))
+			},
+			want: nil,
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

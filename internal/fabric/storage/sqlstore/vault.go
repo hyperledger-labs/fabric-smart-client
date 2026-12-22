@@ -241,15 +241,16 @@ const maxRowsPerUpsert = 200
 // statements of at most maxRowsPerUpsert rows, so a transaction with any number
 // of writes fits the database's parameter limit. A key keeps the column its
 // transaction does not write: the metadata on a write of only the value, the value
-// on a write of only the metadata. A delete clears both. Nothing to write is not an
+// on a write of only the metadata. A delete clears both, even with a metadata write
+// for the key. Nothing to write is not an
 // error.
 func (s *VaultStore) WriteStates(ctx context.Context, tx *sql.Tx, writes fstore.VaultWrites, metaWrites fstore.VaultMetaWrites) error {
-	statements, err := s.upsertStates(writes, metaWrites, maxRowsPerUpsert)
+	statements, err := s.upsertStates(writes, metaWrites)
 	if err != nil {
 		return errors.Wrap(err, "failed building upsert states query")
 	}
 	for _, st := range statements {
-		logger.DebugfContext(ctx, "upserting %d rows into [%s]", st.rows, s.tables.StateTable)
+		logger.DebugfContext(ctx, "upserting %d rows into [%s]", len(st.params)/5, s.tables.StateTable)
 		if _, err := tx.ExecContext(ctx, st.query, st.params...); err != nil {
 			return errors.Wrap(err, "failed writing state")
 		}
@@ -282,12 +283,11 @@ const (
 type upsertStatement struct {
 	query  string
 	params []any
-	rows   int
 }
 
 // upsertStates returns the upsert statements that write writes and metaWrites to the state
-// table, at most maxRows rows each, five parameters per row.
-func (s *VaultStore) upsertStates(writes fstore.VaultWrites, metaWrites fstore.VaultMetaWrites, maxRows int) ([]upsertStatement, error) {
+// table, at most maxRowsPerUpsert rows each, five parameters per row.
+func (s *VaultStore) upsertStates(writes fstore.VaultWrites, metaWrites fstore.VaultMetaWrites) ([]upsertStatement, error) {
 	rows, err := s.convertStateRows(writes, metaWrites)
 	if err != nil {
 		return nil, err
@@ -297,9 +297,9 @@ func (s *VaultStore) upsertStates(writes fstore.VaultWrites, metaWrites fstore.V
 		rows []sqlbuild.Tuple
 		set  string
 	}{{rows.both, setBoth}, {rows.value, setValue}, {rows.metadata, setMetadata}} {
-		for chunk := range slices.Chunk(kind.rows, maxRows) {
+		for chunk := range slices.Chunk(kind.rows, maxRowsPerUpsert) {
 			query, params := s.upsertStatesQuery(chunk, kind.set)
-			statements = append(statements, upsertStatement{query: query, params: params, rows: len(chunk)})
+			statements = append(statements, upsertStatement{query: query, params: params})
 		}
 	}
 	return statements, nil
@@ -427,9 +427,10 @@ func (s *VaultStore) convertStateRows(writes fstore.VaultWrites, metaWrites fsto
 			row := sqlbuild.Tuple{ns, s.encodeKey(pkey), val.Raw, val.Version, metadata}
 			switch {
 			case len(val.Raw) == 0:
-				// A delete drops the metadata with the value.
+				// A delete drops the metadata with the value, even one the transaction writes.
 				logger.Debugf("setting version of [%s] to nil", pkey)
 				row[3] = driver.RawVersion(nil)
+				row[4] = []byte{}
 				rows.both = append(rows.both, row)
 			case withMetadata:
 				rows.both = append(rows.both, row)

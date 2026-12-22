@@ -822,7 +822,7 @@ func TestVaultStoreManyWrites(t *testing.T, store fstore.VaultStore) {
 
 // TestVaultStoreKeepsUnwrittenColumn checks that Store commits a key as Fabric does: a
 // write of only the value keeps the stored metadata, a write of only the metadata keeps
-// the stored value, and a delete drops both.
+// the stored value, and a delete drops both, even with a metadata write for the key.
 func TestVaultStoreKeepsUnwrittenColumn(t *testing.T, store fstore.VaultStore) {
 	t.Helper()
 	ctx := t.Context()
@@ -861,4 +861,18 @@ func TestVaultStoreKeepsUnwrittenColumn(t *testing.T, store fstore.VaultStore) {
 	gotMeta, _, err = store.GetStateMetadata(ctx, "ns", "k")
 	require.NoError(t, err)
 	require.Empty(t, gotMeta, "a delete drops the metadata")
+
+	require.NoError(t, store.Store(ctx, fstore.TxWrites{
+		TxID:       "tx5",
+		Writes:     fstore.VaultWrites{"ns": {"k": {Raw: []byte("v5"), Version: []byte("5")}}},
+		MetaWrites: fstore.VaultMetaWrites{"ns": {"k": {Metadata: meta, Version: []byte("5")}}},
+	}))
+	require.NoError(t, store.Store(ctx, fstore.TxWrites{
+		TxID:       "tx6",
+		Writes:     fstore.VaultWrites{"ns": {"k": {Raw: nil, Version: []byte("6")}}},
+		MetaWrites: fstore.VaultMetaWrites{"ns": {"k": {Metadata: meta, Version: []byte("6")}}},
+	}))
+	gotMeta, _, err = store.GetStateMetadata(ctx, "ns", "k")
+	require.NoError(t, err)
+	require.Empty(t, gotMeta, "a delete drops the metadata the transaction writes")
 }

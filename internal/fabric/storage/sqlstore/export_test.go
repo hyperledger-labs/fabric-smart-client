@@ -24,7 +24,7 @@ type UpsertStatement struct {
 // UpsertStatements exposes the upsert statements VaultStore.WriteStates runs, in one statement
 // per kind of row.
 func (s *VaultStore) UpsertStatements(writes fstore.VaultWrites, metaWrites fstore.VaultMetaWrites) ([]UpsertStatement, error) {
-	statements, err := s.upsertStates(writes, metaWrites, maxRowsPerUpsert)
+	statements, err := s.upsertStates(writes, metaWrites)
 	if err != nil {
 		return nil, err
 	}
