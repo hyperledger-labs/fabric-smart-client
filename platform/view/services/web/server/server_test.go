@@ -172,12 +172,20 @@ func TestServer(t *testing.T) {
 		require.ErrorContains(t, srv.Start(), "bind: address already in use")
 	})
 
-	// Certificate files are read and validated before the options reach this
-	// package, so what can still fail here is material that does not parse.
+	// Configuration from core.yaml is validated before it reaches this package; a
+	// programmatic caller can still pass material that is missing or does not parse.
 	t.Run("returns an error when a bad TLS configuration is provided", func(t *testing.T) {
 		t.Parallel()
 		f := newTLSFixture(t)
 		f.options.TLS.Certificate = []byte("not a certificate")
+		srv := newServer(t, f.options)
+		require.ErrorContains(t, srv.Start(), "failed loading TLS key pair")
+	})
+
+	t.Run("returns an error when TLS is on without a certificate", func(t *testing.T) {
+		t.Parallel()
+		f := newTLSFixture(t)
+		f.options.TLS.Certificate, f.options.TLS.Key = nil, nil
 		srv := newServer(t, f.options)
 		require.ErrorContains(t, srv.Start(), "failed loading TLS key pair")
 	})
