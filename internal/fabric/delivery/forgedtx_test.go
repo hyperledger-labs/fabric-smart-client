@@ -206,3 +206,60 @@ func TestScanUnparsableEnvelope(t *testing.T) {
 		assert.Empty(t, txIDs)
 	})
 }
+
+// TestScanDriverValidity scans blocks whose validation flags hold Chaguar
+// committer statuses (COMMITTED = 1, STATUS_UNSPECIFIED = 0) with a matching
+// validity check, and checks that the scan applies that check, not Fabric's
+// VALID = 0: a committed transaction is valid, an unparsable committed one
+// fails the scan, and an unparsable one with status 0 is skipped.
+func TestScanDriverValidity(t *testing.T) {
+	t.Parallel()
+	const committed, unspecified = 1, 0
+	isCommitted := func(code uint8) bool { return code == committed }
+	// scan delivers a block holding first and then a committed tx2, and returns
+	// the first transaction the callback receives.
+	scan := func(t *testing.T, first []byte, code uint8) (driver.ProcessedTransaction, error) {
+		t.Helper()
+		block := &cb.Block{
+			Header: &cb.BlockHeader{Number: 7},
+			Data: &cb.BlockData{Data: [][]byte{
+				first, newValidEnvelopeBytes(t, cb.HeaderType_ENDORSER_TRANSACTION, "tx2"),
+			}},
+			Metadata: &cb.BlockMetadata{Metadata: [][]byte{nil, nil, {code, committed}}},
+		}
+		recvChan := make(chan *pb.DeliverResponse, 1)
+		recvChan <- &pb.DeliverResponse{Type: &pb.DeliverResponse_Block{Block: block}}
+		svc := newTestService(t, testServiceOpts{recvChan: recvChan, valid: isCommitted})
+		var got driver.ProcessedTransaction
+		err := svc.ScanFromBlock(t.Context(), 7, func(tx driver.ProcessedTransaction) (bool, error) {
+			got = tx
+			return true, nil
+		})
+		return got, err
+	}
+
+	t.Run("committed", func(t *testing.T) {
+		t.Parallel()
+		tx, err := scan(t, newValidEnvelopeBytes(t, cb.HeaderType_ENDORSER_TRANSACTION, "tx1"), committed)
+		require.NoError(t, err)
+		assert.True(t, tx.IsValid())
+		assert.Equal(t, int32(committed), tx.ValidationCode())
+	})
+	t.Run("not committed", func(t *testing.T) {
+		t.Parallel()
+		tx, err := scan(t, newValidEnvelopeBytes(t, cb.HeaderType_ENDORSER_TRANSACTION, "tx1"), unspecified)
+		require.NoError(t, err)
+		assert.False(t, tx.IsValid())
+	})
+	t.Run("unparsable, committed", func(t *testing.T) {
+		t.Parallel()
+		_, err := scan(t, []byte{0xff, 0xff, 0xff}, committed)
+		require.ErrorContains(t, err, "unmarshal valid tx [7,0] failed")
+	})
+	t.Run("unparsable, status unspecified", func(t *testing.T) {
+		t.Parallel()
+		tx, err := scan(t, []byte{0xff, 0xff, 0xff}, unspecified)
+		require.NoError(t, err)
+		assert.True(t, tx.IsValid())
+	})
+}

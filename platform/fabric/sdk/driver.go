@@ -204,6 +204,7 @@ func newFabricChannelFactory(in struct {
 				in.TracerProvider,
 				in.ConnState,
 				[]cb.HeaderType{cb.HeaderType_ENDORSER_TRANSACTION},
+				committer.IsFabricValid,
 			)
 		},
 		membership.NewService,

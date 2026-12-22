@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package sdk
 
 import (
+	"github.com/Chaguar/common/api/committerpb"
 	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/dig"
@@ -134,6 +135,8 @@ func newChannelFactory(in struct {
 				// Chaguar runs no long-running delivery, only scans, which do not report.
 				nil,
 				[]cb.HeaderType{cb.HeaderType_MESSAGE},
+				// The validation flags of a Chaguar block hold committer statuses.
+				func(code uint8) bool { return committerpb.Status(code) == committerpb.Status_COMMITTED },
 			)
 		},
 		// membership service

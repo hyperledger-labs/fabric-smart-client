@@ -10,7 +10,6 @@ import (
 	"context"
 
 	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
-	pb "github.com/hyperledger/fabric-protos-go-apiv2/peer"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/committer"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
@@ -53,18 +52,25 @@ type Service struct {
 	Ledger              driver.Ledger
 	transactionManager  driver.TransactionManager
 	acceptedHeaderTypes sets.Set[cb.HeaderType]
+	isValid             func(code uint8) bool
 	tracerProvider      tracing.Provider
 	deliveryService     *Delivery
 }
 
 // NewService creates the delivery Service for a channel. It fails if
 // channelConfig is nil, which would otherwise panic here: the buffer size is
-// read off channelConfig while building the arguments to New.
+// read off channelConfig while building the arguments to New. It also fails if
+// isValid is nil.
 //
 // connMetrics receives the connection state of the long-running Delivery only;
 // nil reports nothing. Scans do not report: they share the long-running
 // stream's network, channel and peer labels, so a scan ending would mark that
 // stream disconnected.
+//
+// isValid tells from an entry of a block's validation flags whether its
+// transaction is valid. Scans use it for the IsValid of each transaction they
+// deliver and to decide which invalid transactions to skip; on Fabric it is
+// committer.IsFabricValid.
 func NewService(
 	channel string,
 	channelConfig driver.ChannelConfig,
@@ -79,9 +85,13 @@ func NewService(
 	tracerProvider tracing.Provider,
 	connMetrics *connstate.Metrics,
 	acceptedHeaderTypes []cb.HeaderType,
+	isValid func(code uint8) bool,
 ) (*Service, error) {
 	if channelConfig == nil {
 		return nil, errors.New("expected channelConfig, got nil")
+	}
+	if isValid == nil {
+		return nil, errors.New("expected isValid, got nil")
 	}
 
 	deliveryService, err := New(
@@ -113,6 +123,7 @@ func NewService(
 		transactionManager:  transactionManager,
 		tracerProvider:      tracerProvider,
 		acceptedHeaderTypes: sets.New(acceptedHeaderTypes...),
+		isValid:             isValid,
 	}, nil
 }
 
@@ -187,7 +198,7 @@ func (s *Service) ScanFromBlock(ctx context.Context, block driver.BlockNum, call
 func (s *Service) scanTransactions(ctx context.Context, vault *fakeVault, callback driver.DeliveryCallback) error {
 	return s.runBlockScan(ctx, vault,
 		func(_ context.Context, block *cb.Block) (bool, error) {
-			shadowed := committer.ShadowedEnvelopes(block)
+			shadowed := committer.ShadowedEnvelopes(block, s.isValid)
 			for i, tx := range block.Data.Data {
 				validationCode, err := validationCodeAt(block, i)
 				if err != nil {
@@ -197,10 +208,10 @@ func (s *Service) scanTransactions(ctx context.Context, vault *fakeVault, callba
 					continue
 				}
 
-				// Fabric keeps invalid transactions in the block, including ones it
+				// The block keeps invalid transactions, including ones the network
 				// could not parse either. Skip such a transaction instead of failing
-				// the block; only a VALID one that does not parse is an error.
-				valid := pb.TxValidationCode(validationCode) == pb.TxValidationCode_VALID
+				// the block; only a valid one that does not parse is an error.
+				valid := s.isValid(validationCode)
 				_, _, channelHeader, err := protoutil.UnmarshalTx(tx)
 				if err != nil {
 					if !valid {
@@ -226,6 +237,7 @@ func (s *Service) scanTransactions(ctx context.Context, vault *fakeVault, callba
 					txID:    ptx.TxID(),
 					results: ptx.Results(),
 					vc:      int32(validationCode),
+					valid:   valid,
 					env:     ptx.Envelope(),
 				})
 				if err != nil {
@@ -243,11 +255,13 @@ func (s *Service) scanTransactions(ctx context.Context, vault *fakeVault, callba
 }
 
 // processedTransaction is the driver.ProcessedTransaction handed to a
-// DeliveryCallback during a scan.
+// DeliveryCallback during a scan. vc is the transaction's entry in the block's
+// validation flags, and valid is the Service's isValid verdict on it.
 type processedTransaction struct {
 	txID    driver.TxID
 	results []byte
 	vc      int32
+	valid   bool
 	env     []byte
 }
 
@@ -260,7 +274,7 @@ func (p *processedTransaction) Results() []byte {
 }
 
 func (p *processedTransaction) IsValid() bool {
-	return p.vc == int32(pb.TxValidationCode_VALID)
+	return p.valid
 }
 
 func (p *processedTransaction) Envelope() []byte {

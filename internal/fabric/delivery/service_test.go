@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace/noop"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/committer"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
@@ -113,8 +114,31 @@ func TestServiceLifecycle(t *testing.T) {
 			noop.NewTracerProvider(),
 			nil,
 			[]cb.HeaderType{cb.HeaderType_ENDORSER_TRANSACTION},
+			committer.IsFabricValid,
 		)
 		require.Error(t, err)
+		require.Nil(t, svc)
+	})
+
+	t.Run("NewService nil isValid", func(t *testing.T) {
+		t.Parallel()
+		svc, err := NewService(
+			"testChannel",
+			&mockChannelConfig{},
+			"testNet",
+			&mockLocalMembership{id: &mockSigningIdentity{}},
+			&mockConfigService{peerConf: &grpcconn.ConnectionConfig{Address: "peer1"}},
+			&mockServices{},
+			&mockLedger{},
+			&mockVault{},
+			&mockTransactionManager{},
+			nil,
+			noop.NewTracerProvider(),
+			nil,
+			[]cb.HeaderType{cb.HeaderType_ENDORSER_TRANSACTION},
+			nil, // isValid
+		)
+		require.ErrorContains(t, err, "expected isValid, got nil")
 		require.Nil(t, svc)
 	})
 

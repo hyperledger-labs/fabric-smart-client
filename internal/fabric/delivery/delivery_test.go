@@ -21,6 +21,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"go.opentelemetry.io/otel/trace/noop"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/committer"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/connstatetest"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
@@ -212,6 +213,7 @@ func TestProcessedTransaction(t *testing.T) {
 		txID:    "tx-abc",
 		results: []byte("results"),
 		vc:      0, // TxValidationCode_VALID = 0
+		valid:   true,
 		env:     []byte("envelope"),
 	}
 
@@ -232,7 +234,8 @@ func TestProcessedTransaction(t *testing.T) {
 
 	t.Run("IsValid returns false for invalid tx", func(t *testing.T) {
 		t.Parallel()
-		invalid := &processedTransaction{vc: 1}
+		// IsValid reports the scan's verdict, not a reading of the code.
+		invalid := &processedTransaction{vc: 0}
 		require.False(t, invalid.IsValid())
 	})
 
@@ -928,7 +931,7 @@ func TestBlockScan_ReportsNoConnectionState(t *testing.T) {
 	svc, err := NewService("testChannel", &mockChannelConfig{}, "testNet", &mockLocalMembership{id: &mockSigningIdentity{}},
 		&mockConfigService{peerConf: &grpcconn.ConnectionConfig{Address: "peerA"}},
 		&mockServices{peerClient: &mockPeerClient{deliverCli: &mockDeliverClientRPC{stream: &mockDeliverStream{recvChan: recvChan}}}},
-		&mockLedger{}, &mockVault{}, &mockTransactionManager{}, nil, noop.NewTracerProvider(), m, nil)
+		&mockLedger{}, &mockVault{}, &mockTransactionManager{}, nil, noop.NewTracerProvider(), m, nil, committer.IsFabricValid)
 	require.NoError(t, err)
 
 	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)

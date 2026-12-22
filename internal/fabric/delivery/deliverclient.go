@@ -255,7 +255,7 @@ read:
 					}
 					if pb.TxValidationCode(code) != pb.TxValidationCode_VALID {
 						if shadowed == nil {
-							shadowed = committer.ShadowedEnvelopes(r.Block)
+							shadowed = committer.ShadowedEnvelopes(r.Block, committer.IsFabricValid)
 						}
 						if shadowed != nil && shadowed[i] {
 							// A valid envelope with the same txID later in the block shadows this one.
