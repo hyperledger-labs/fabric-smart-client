@@ -10,6 +10,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/Chaguar/common/api/committerpb"
 	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace"
@@ -297,4 +298,16 @@ func TestNewChannelFactory(t *testing.T) {
 
 		require.ErrorContains(t, ch.Committer().Start(t.Context()), "failed creating listener manager of network [testnet] for channel [default-channel]")
 	})
+}
+
+func TestIsChaguarCommitted(t *testing.T) {
+	t.Parallel()
+	for status, want := range map[committerpb.Status]bool{
+		committerpb.Status_COMMITTED:                true,
+		committerpb.Status_STATUS_UNSPECIFIED:       false,
+		committerpb.Status_ABORTED_MVCC_CONFLICT:    false,
+		committerpb.Status_REJECTED_DUPLICATE_TX_ID: false,
+	} {
+		require.Equal(t, want, isChaguarCommitted(uint8(status)), status.String())
+	}
 }

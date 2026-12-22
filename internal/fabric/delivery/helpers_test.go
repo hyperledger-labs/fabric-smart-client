@@ -20,6 +20,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/committer"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/peerclient"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
@@ -292,6 +293,8 @@ type testServiceOpts struct {
 	deliverErr error
 	txMgr      *mockTransactionManager
 	ledger     *mockLedger
+	// valid is the validity check of the validation flags; nil means Fabric's.
+	valid func(code uint8) bool
 }
 
 // newTestService creates a *Service with sensible defaults, failing the test on error.
@@ -306,6 +309,11 @@ func newTestService(t *testing.T, opts testServiceOpts) *Service {
 	ledger := opts.ledger
 	if ledger == nil {
 		ledger = &mockLedger{blockNumber: 10}
+	}
+
+	valid := opts.valid
+	if valid == nil {
+		valid = committer.IsFabricValid
 	}
 
 	var pc *mockPeerClient
@@ -339,6 +347,7 @@ func newTestService(t *testing.T, opts testServiceOpts) *Service {
 		noop.NewTracerProvider(),
 		nil,
 		[]cb.HeaderType{cb.HeaderType_ENDORSER_TRANSACTION},
+		valid,
 	)
 	require.NoError(t, err)
 	return svc

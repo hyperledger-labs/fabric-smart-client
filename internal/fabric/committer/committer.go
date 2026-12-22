@@ -523,7 +523,7 @@ func (c *Committer) commitBlockOnce(ctx context.Context, block *cb.Block) error 
 		c.configCaughtUp = true
 	}
 
-	if shadowed := ShadowedEnvelopes(block); shadowed != nil {
+	if shadowed := ShadowedEnvelopes(block, IsFabricValid); shadowed != nil {
 		txs = slices.DeleteFunc(txs, func(tx CommitTx) bool { return shadowed[tx.TxNum] })
 	}
 	resolvedTxs := c.DependencyResolver.Resolve(txs)
@@ -531,11 +531,19 @@ func (c *Committer) commitBlockOnce(ctx context.Context, block *cb.Block) error 
 	return c.commitTxs(ctx, resolvedTxs, block.Metadata)
 }
 
+// IsFabricValid reports whether code, an entry of a Fabric block's validation
+// flags, is TxValidationCode VALID.
+func IsFabricValid(code uint8) bool {
+	return pb.TxValidationCode(code) == pb.TxValidationCode_VALID
+}
+
 // ShadowedEnvelopes reports, for each envelope of block, whether it is shadowed:
-// an envelope of any header type that Fabric found invalid, whose txID a valid
-// endorser transaction in the same block carries. The verdict of a txID in a
-// block is that of its valid envelope if the block has one, and otherwise that
-// of its first envelope, so a shadowed envelope must be ignored.
+// an envelope of any header type that is invalid, whose txID a valid endorser
+// transaction in the same block carries. isValid tells from an entry of the
+// block's validation flags whether its envelope is valid; on Fabric it is
+// IsFabricValid. The verdict of a txID in a block is that of its valid envelope
+// if the block has one, and otherwise that of its first envelope, so a shadowed
+// envelope must be ignored.
 //
 // Fabric records a txID for duplicate detection within a block only for a valid
 // endorser transaction. Anyone who knows a txID can therefore have an invalid
@@ -550,7 +558,7 @@ func (c *Committer) commitBlockOnce(ctx context.Context, block *cb.Block) error 
 // never shadowed; callers handle it as they would without this rule.
 // ShadowedEnvelopes returns nil when no envelope is shadowed, including when the
 // block has no validation flags.
-func ShadowedEnvelopes(block *cb.Block) []bool {
+func ShadowedEnvelopes(block *cb.Block, isValid func(code uint8) bool) []bool {
 	metadata := block.GetMetadata().GetMetadata()
 	if len(metadata) <= int(cb.BlockMetadataIndex_TRANSACTIONS_FILTER) {
 		return nil
@@ -558,7 +566,7 @@ func ShadowedEnvelopes(block *cb.Block) []bool {
 	flags := metadata[cb.BlockMetadataIndex_TRANSACTIONS_FILTER]
 	data := block.GetData().GetData()
 	valid := func(i int) bool {
-		return i < len(flags) && pb.TxValidationCode(flags[i]) == pb.TxValidationCode_VALID
+		return i < len(flags) && isValid(flags[i])
 	}
 	// Only a block mixing valid and invalid envelopes can shadow one; skip
 	// parsing all others.

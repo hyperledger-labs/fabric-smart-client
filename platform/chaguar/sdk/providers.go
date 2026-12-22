@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package sdk
 
 import (
+	"github.com/Chaguar/common/api/committerpb"
 	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/dig"
@@ -134,6 +135,7 @@ func newChannelFactory(in struct {
 				// Chaguar runs no long-running delivery, only scans, which do not report.
 				nil,
 				[]cb.HeaderType{cb.HeaderType_MESSAGE},
+				isChaguarCommitted,
 			)
 		},
 		// membership service
@@ -143,6 +145,12 @@ func newChannelFactory(in struct {
 		in.QueryServiceProvider,
 		in.FinalityManagerProvider,
 	)
+}
+
+// isChaguarCommitted reports whether code, an entry of a Chaguar block's
+// validation flags, is the committer status COMMITTED.
+func isChaguarCommitted(code uint8) bool {
+	return committerpb.Status(code) == committerpb.Status_COMMITTED
 }
 
 func newRWSetLoader(channelName string, nw fdriver.FabricNetworkService, envelopeService fdriver.EnvelopeService, transactionService fdriver.EndorserTransactionService, rwSetInspector frwset.RWSetInspector) fdriver.RWSetLoader {

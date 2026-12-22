@@ -498,7 +498,7 @@ func (m *parallelBlockMapper[T]) Map(ctx context.Context, block *cb.Block) []map
 	eg := errgroup.Group{}
 	eg.SetLimit(m.cap)
 	results := make([]map[vstore.Namespace]T, len(block.Data.Data))
-	shadowed := committer.ShadowedEnvelopes(block)
+	shadowed := committer.ShadowedEnvelopes(block, committer.IsFabricValid)
 	for i, tx := range block.Data.Data {
 		if shadowed != nil && shadowed[i] {
 			continue

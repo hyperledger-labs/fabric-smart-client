@@ -28,8 +28,8 @@ const (
 )
 
 // ValidationFlags is the per-transaction validation code vector carried in a block's
-// TRANSACTIONS_FILTER metadata entry, one Fabric TxValidationCode per transaction in
-// block.Data.Data.
+// TRANSACTIONS_FILTER metadata entry, one code per transaction in block.Data.Data. The
+// network driver defines the codes; on Fabric each is a TxValidationCode.
 type ValidationFlags []uint8
 
 // MapValidationCode maps a Fabric TxValidationCode to a [ValidationCode], [Valid] for VALID

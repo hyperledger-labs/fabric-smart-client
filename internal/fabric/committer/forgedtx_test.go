@@ -180,14 +180,16 @@ func TestShadowedEnvelopes(t *testing.T) {
 		{id: "d", typ: endorser},         // invalid endorser, its txID only on a valid config
 		{raw: []byte("not an envelope")}, // unparsable
 	}, forged, valid, mvcc, dupTxID, forged, unsupported, valid, valid, mvcc, forged)
-	assert.Equal(t, []bool{true, false, false, true, true, true, false, false, false, false}, ShadowedEnvelopes(mixed))
+	assert.Equal(t, []bool{true, false, false, true, true, true, false, false, false, false}, ShadowedEnvelopes(mixed, IsFabricValid))
 
 	two := []tx{{id: "a", typ: endorser}, {id: "a", typ: endorser}}
-	assert.Nil(t, ShadowedEnvelopes(block(two, valid, valid)), "all valid")
-	assert.Nil(t, ShadowedEnvelopes(block(two, forged, mvcc)), "no valid envelope")
-	assert.Equal(t, []bool{false, true}, ShadowedEnvelopes(block(two, valid)), "an index beyond the flags counts as invalid")
-	assert.Nil(t, ShadowedEnvelopes(&cb.Block{Data: mixed.Data}), "no metadata")
-	assert.Nil(t, ShadowedEnvelopes(&cb.Block{Data: mixed.Data, Metadata: &cb.BlockMetadata{}}), "no flags")
+	assert.Nil(t, ShadowedEnvelopes(block(two, valid, valid), IsFabricValid), "all valid")
+	assert.Nil(t, ShadowedEnvelopes(block(two, forged, mvcc), IsFabricValid), "no valid envelope")
+	assert.Equal(t, []bool{false, true}, ShadowedEnvelopes(block(two, valid), IsFabricValid), "an index beyond the flags counts as invalid")
+	assert.Nil(t, ShadowedEnvelopes(&cb.Block{Data: mixed.Data}, IsFabricValid), "no metadata")
+	assert.Nil(t, ShadowedEnvelopes(&cb.Block{Data: mixed.Data, Metadata: &cb.BlockMetadata{}}, IsFabricValid), "no flags")
+	isCommitted := func(code uint8) bool { return code == 1 }
+	assert.Equal(t, []bool{true, false}, ShadowedEnvelopes(block(two, 0, 1), isCommitted), "the driver's check decides which envelope is valid")
 }
 
 // TestCommitBlockSkipsShadowedEnvelope commits a block holding a forged and an
