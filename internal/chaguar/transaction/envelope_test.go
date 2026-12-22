@@ -38,10 +38,8 @@ func TestUnpackEnvelopePayload_NilHeaderDoesNotPanic(t *testing.T) {
 func TestEnvelopeBytesRoundTrip(t *testing.T) {
 	t.Parallel()
 
-	chdr, err := proto.Marshal(&cb.ChannelHeader{Type: int32(cb.HeaderType_MESSAGE), TxId: "tx1"})
-	require.NoError(t, err)
-	payload, err := proto.Marshal(&cb.Payload{Header: &cb.Header{ChannelHeader: chdr}, Data: []byte("data")})
-	require.NoError(t, err)
+	chdr := mustMarshal(t, &cb.ChannelHeader{Type: int32(cb.HeaderType_MESSAGE), TxId: "tx1"})
+	payload := mustMarshal(t, &cb.Payload{Header: &cb.Header{ChannelHeader: chdr}, Data: []byte("data")})
 	env := NewEnvelope("tx1", &cb.Envelope{Payload: payload, Signature: []byte("sig")})
 	raw, err := env.Bytes()
 	require.NoError(t, err)
@@ -51,12 +49,12 @@ func TestEnvelopeBytesRoundTrip(t *testing.T) {
 	require.True(t, proto.Equal(env.Envelope(), decoded.Envelope()))
 	require.Equal(t, "tx1", decoded.TxID())
 
-	for name, raw := range map[string][]byte{
+	for name, invalid := range map[string][]byte{
 		"envelope":       []byte("garbage"),
 		"payload":        mustMarshal(t, &cb.Envelope{Payload: []byte("garbage")}),
 		"channel header": mustMarshal(t, &cb.Envelope{Payload: mustMarshal(t, &cb.Payload{Header: &cb.Header{ChannelHeader: []byte("garbage")}})}),
 	} {
-		require.Error(t, decoded.FromBytes(raw), "invalid %s", name)
+		require.Error(t, decoded.FromBytes(invalid), "invalid %s", name)
 		require.Equal(t, "tx1", decoded.TxID(), "invalid %s", name)
 		require.True(t, proto.Equal(env.Envelope(), decoded.Envelope()), "invalid %s", name)
 	}
