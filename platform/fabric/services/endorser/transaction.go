@@ -177,11 +177,10 @@ func (t *Transaction) HasBeenEndorsedBy(parties ...view.Identity) error {
 	if err != nil {
 		return err
 	}
-	ch, err := t.FabricNetworkService().Channel(t.Channel())
+	providers, err := t.endorsementVerifiers()
 	if err != nil {
-		return errors.Wrapf(err, "failed getting channel [%s:%s]", t.Network(), t.Channel())
+		return err
 	}
-	providers := append(slices.Clone(t.verifierProviders), ch.MSPManager())
 
 	for _, party := range parties {
 		if err := endorsedBy(responses, providers, party); err != nil {
@@ -289,6 +288,16 @@ func (t *Transaction) ExistsTransientState(key string) bool {
 // network.
 func (t *Transaction) FabricNetworkService() *fabric.NetworkService {
 	return t.Transaction.FabricNetworkService()
+}
+
+// endorsementVerifiers returns the providers that verify the transaction's endorsements:
+// those added with AppendVerifierProvider, then the channel MSP.
+func (t *Transaction) endorsementVerifiers() ([]driver.VerifierProvider, error) {
+	ch, err := t.FabricNetworkService().Channel(t.Channel())
+	if err != nil {
+		return nil, errors.Wrapf(err, "failed getting channel [%s:%s]", t.Network(), t.Channel())
+	}
+	return append(slices.Clone(t.verifierProviders), ch.MSPManager()), nil
 }
 
 // AppendVerifierProvider adds vp to the providers that verify the transaction's
