@@ -1,0 +1,40 @@
+name: Scorecard
+
+# Runs the OpenSSF Scorecard checks and publishes the results to the public
+# Scorecard API, which the README badge and scorecard.dev read, and to code
+# scanning. Publishing restricts this workflow: no top-level env or defaults,
+# no containers, and only allow-listed actions.
+on:
+  schedule:
+    # Weekly on Monday. Off the round minute so this doesn't land in the same
+    # instant as every other repo's cron.
+    - cron: '27 4 * * 1'
+  workflow_dispatch:
+
+permissions: read-all
+
+jobs:
+  analysis:
+    name: Scorecard analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      # Upload the results to code scanning.
+      security-events: write
+      # Sign the results published to the Scorecard API.
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # ratchet:ossf/scorecard-action@v2.6.0
+        with:
+          results_file: results.sarif
+          results_format: sarif
+          publish_results: true
+
+      - uses: github/codeql-action/upload-sarif@c16c0f3f2812ec4bb3750a5ed64873fe2ce0fbef # ratchet:github/codeql-action/upload-sarif@codeql-bundle-v2.26.3
+        with:
+          sarif_file: results.sarif
