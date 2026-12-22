@@ -97,7 +97,8 @@ type RWSet interface {
 	// NumWrites returns the number of writes in the namespace ns of this rwset.
 	NumWrites(ns vstore.Namespace) int
 
-	// Namespaces returns the namespace labels in this rwset.
+	// Namespaces returns, in no order, every namespace this rwset reads, writes or
+	// writes metadata in.
 	Namespaces() []vstore.Namespace
 
 	// Bytes returns the serialized rwset, which [Vault.NewRWSetFromBytes] reads.

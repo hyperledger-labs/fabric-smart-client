@@ -517,3 +517,13 @@ func TestGetStateMetadataFromBoth(t *testing.T) {
 		})
 	}
 }
+
+// Namespaces includes a namespace the RWSet only writes metadata in.
+func TestInterceptorNamespacesIncludesMetadataWrites(t *testing.T) {
+	t.Parallel()
+	i := newVaultInterceptor(logging.MustGetLogger(), rwset.EmptyRWSet(), fake.NewQE(), fake.TxStatusStore{}, "1")
+	require.NoError(t, i.SetState(t.Context(), "values", "key", []byte("v")))
+	require.NoError(t, i.SetStateMetadata(t.Context(), "metadata", "key", map[string][]byte{"m": []byte("1")}))
+
+	require.ElementsMatch(t, []string{"values", "metadata"}, i.Namespaces())
+}
