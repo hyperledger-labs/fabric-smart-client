@@ -662,7 +662,9 @@ func unmarshalTxs(block *cb.Block) ([]CommitTx, error) {
 // IsFinal waits until the transaction txID is final, or until ctx is done. It
 // returns nil if the transaction is valid, and an error wrapping
 // [driver.ErrTransactionInvalid] if the vault, a finality event or the peer
-// asked for a transaction the vault does not know reports it invalid.
+// asked for a transaction the vault does not know reports it invalid. If ctx is
+// done first, it returns an error wrapping ctx's error; if the channel's
+// finality timeout elapses, one wrapping [driver.ErrFinalityTimeout].
 func (c *Committer) IsFinal(ctx context.Context, txID string) error {
 	c.logger.Debugf("Is [%s] final?", txID)
 
@@ -704,9 +706,16 @@ func (c *Committer) IsFinal(ctx context.Context, txID string) error {
 				c.logger.Debugf("Tx [%s] is final, remote check succeeded", txID)
 				return nil
 			}
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return errors.Wrapf(ctxErr, "stopped waiting for finality of [%s], last known status [%s]", txID, vd.String())
+			}
 
 			if vd, _, err2 := c.Status(ctx, txID); err2 == nil && vd == driver.Unknown {
 				c.logger.Debugf("Tx [%s] is not final remotely, return [%s], [%d][%s]", txID, err, vd, err2)
+				if errors.Is(err, context.DeadlineExceeded) {
+					// The remote check gave up at the finality timeout.
+					return errors.Wrapf(driver.ErrFinalityTimeout, "remote finality check of [%s] timed out (%s), last known status [%s]", txID, err, vd.String())
+				}
 				return err
 			}
 		default:

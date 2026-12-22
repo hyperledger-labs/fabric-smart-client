@@ -316,9 +316,14 @@ func (l *Ledger) GetTransactionByID(ctx context.Context, txID string) (driver.Pr
 
 type FabricFinality struct {
 	Err error
+	// IsFinalFn, if set, answers IsFinal instead of Err.
+	IsFinalFn func(ctx context.Context, txID string) error
 }
 
-func (f *FabricFinality) IsFinal(context.Context, string) error {
+func (f *FabricFinality) IsFinal(ctx context.Context, txID string) error {
+	if f.IsFinalFn != nil {
+		return f.IsFinalFn(ctx, txID)
+	}
 	return f.Err
 }
 

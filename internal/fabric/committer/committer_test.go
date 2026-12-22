@@ -8,7 +8,6 @@ package committer
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"sync"
 	"testing"
@@ -21,6 +20,7 @@ import (
 	"go.opentelemetry.io/otel/trace/noop"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/committer/fake"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
@@ -712,7 +712,52 @@ func TestIsFinalUnknownRemotePaths(t *testing.T) {
 		err := c.IsFinal(t.Context(), "tx28")
 		require.ErrorContains(t, err, "not-final")
 		require.NotErrorIs(t, err, driver.ErrTransactionInvalid)
+		require.NotErrorIs(t, err, driver.ErrFinalityTimeout)
 		require.GreaterOrEqual(t, calls, 2)
+	})
+
+	unknownCommitter := func(finality *fake.FabricFinality) *Committer {
+		return &Committer{
+			logger:        logger,
+			ConfigService: &fake.ConfigService{PeerAddress: "peerC"},
+			ChannelConfig: &fake.ChannelConfig{FinalityRetries: 1, FinalityUnknownTimeout: 0},
+			Vault: &fake.Vault{
+				StatusFn: func(context.Context, driver.TxID) (driver.ValidationCode, string, error) {
+					return driver.Unknown, "", nil
+				},
+			},
+			EnvelopeService: &fake.EnvelopeService{
+				ExistsFn: func(context.Context, string) bool { return false },
+			},
+			FabricFinality: finality,
+		}
+	}
+
+	t.Run("remote finality times out", func(t *testing.T) {
+		t.Parallel()
+		c := unknownCommitter(&fake.FabricFinality{
+			Err: errors.Wrap(context.DeadlineExceeded, "timed out waiting for committing txid [tx29]"),
+		})
+
+		err := c.IsFinal(t.Context(), "tx29")
+		require.ErrorIs(t, err, driver.ErrFinalityTimeout)
+		require.ErrorContains(t, err, "last known status [unknown]")
+	})
+
+	t.Run("ctx is cancelled during the remote check", func(t *testing.T) {
+		t.Parallel()
+		ctx, cancel := context.WithCancel(t.Context())
+		c := unknownCommitter(&fake.FabricFinality{
+			// The remote check's error need not wrap ctx's error; IsFinal still reports it.
+			IsFinalFn: func(_ context.Context, txID string) error {
+				cancel()
+				return errors.Errorf("no event received for txid %s", txID)
+			},
+		})
+
+		err := c.IsFinal(ctx, "tx30")
+		require.ErrorIs(t, err, context.Canceled)
+		require.NotErrorIs(t, err, driver.ErrFinalityTimeout)
 	})
 }
 
