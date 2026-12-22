@@ -60,20 +60,15 @@ func TestFlattenValues(t *testing.T) {
 		require.Empty(t, drainPointers(t, flattenInts([][]int{})))
 	})
 
-	// Pins the restriction documented on FlattenValues: an empty group is
-	// indistinguishable from exhaustion, so the trailing group is never
-	// observed. If Next() is ever changed to loop on the empty case, invert
-	// this to expect {1, 2, 3} and update the godoc with it.
-	t.Run("stops at empty inner group", func(t *testing.T) {
+	t.Run("skips empty inner groups", func(t *testing.T) {
 		t.Parallel()
-		it := flattenInts([][]int{{1, 2}, {}, {3}})
-		require.Equal(t, []int{1, 2}, drainPointers(t, it),
-			"an empty inner group ends iteration")
+		it := flattenInts([][]int{{}, {1, 2}, {}, {}, {3}, {}})
+		require.Equal(t, []int{1, 2, 3}, drainPointers(t, it))
 	})
 
-	t.Run("leading empty group yields nothing", func(t *testing.T) {
+	t.Run("only empty inner groups", func(t *testing.T) {
 		t.Parallel()
-		require.Empty(t, drainPointers(t, flattenInts([][]int{{}, {1}})))
+		require.Empty(t, drainPointers(t, flattenInts([][]int{{}, {}})))
 	})
 
 	t.Run("underlying error", func(t *testing.T) {
@@ -164,4 +159,36 @@ func TestFlattenValuesYieldsDistinctPointers(t *testing.T) {
 	require.NotSame(t, first, second)
 	require.Equal(t, 1, *first, "the first pointer still refers to the first element")
 	require.Equal(t, 2, *second)
+}
+
+// TestFlattenValuesEndsOnZeroValue checks that a source over a value type ends
+// on the zero value, as the [iterators.Iterator] contract says, rather than
+// passing it to the transformer. ReadFirst bounds the read, so a missed end
+// fails the test instead of hanging it.
+func TestFlattenValuesEndsOnZeroValue(t *testing.T) {
+	t.Parallel()
+
+	t.Run("int", func(t *testing.T) {
+		t.Parallel()
+		it := iterators.FlattenValues(iterators.Slice([]int{1, 2}), func(i int) ([]int, error) { return []int{i, i}, nil })
+		got, err := iterators.ReadFirst(it, 10)
+		require.NoError(t, err)
+		require.Equal(t, []int{1, 1, 2, 2}, got)
+	})
+
+	t.Run("zero element ends the iteration", func(t *testing.T) {
+		t.Parallel()
+		it := iterators.FlattenValues(iterators.Slice([]int{1, 0, 2}), func(i int) ([]int, error) { return []int{i}, nil })
+		got, err := iterators.ReadFirst(it, 10)
+		require.NoError(t, err)
+		require.Equal(t, []int{1}, got)
+	})
+
+	t.Run("interface", func(t *testing.T) {
+		t.Parallel()
+		it := iterators.FlattenValues(iterators.Slice([]any{1}), func(v any) ([]any, error) { return []any{v}, nil })
+		got, err := iterators.ReadFirst(it, 10)
+		require.NoError(t, err)
+		require.Equal(t, []any{1}, got)
+	})
 }
