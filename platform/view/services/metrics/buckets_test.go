@@ -11,6 +11,8 @@ import (
 	"math"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 )
 
 // Test Fix #1: Safer calculation method (Pow vs Exp/Log) - maintains exponential spacing
@@ -246,4 +248,32 @@ func TestAllFixes_Comprehensive(t *testing.T) {
 		t.Logf("  Buckets: %v", buckets)
 		t.Logf("  Exponential ratio: %.6f", ratios[0])
 	})
+}
+
+func TestExponentialBucketTimeRangeStrictlyIncreasing(t *testing.T) {
+	t.Parallel()
+	testCases := []struct {
+		name       string
+		start, end time.Duration
+		buckets    int
+	}{
+		{"range under 1ms", 0, 500 * time.Microsecond, 4},
+		{"range just under 1ms", 0, 900 * time.Microsecond, 4},
+		{"narrow range far from zero", 10 * time.Second, 10*time.Second + 5*time.Millisecond, 30},
+		{"range under 1ms, 2 buckets", 0, 258439 * time.Nanosecond, 2},
+		{"end on a rounding half-way point", 0, 1145235 * time.Nanosecond, 40},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			bs := ExponentialBucketTimeRange(tc.start, tc.end, tc.buckets)
+			t.Logf("buckets: %v", bs)
+			require.LessOrEqual(t, len(bs), tc.buckets)
+			require.InDelta(t, roundToSignificantDigits(tc.start.Seconds()), bs[0], 1e-12)
+			require.InDelta(t, roundToSignificantDigits(tc.end.Seconds()), bs[len(bs)-1], 1e-12)
+			for i := 1; i < len(bs); i++ {
+				require.Greater(t, bs[i], bs[i-1], "bound %d", i)
+			}
+		})
+	}
 }
