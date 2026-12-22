@@ -73,7 +73,7 @@ sequenceDiagram
     H->>L: Create: the auction, open
     Note over B: Keep its own bid in its local store
     Note over B: Sign the bid transaction
-    B->>H: Bid transaction: reads the auction,<br/>writes the commitment; the bid as transient data
+    B->>H: Bid transaction: reads the auction,<br/>writes the commitment, the bid as transient data
     Note over H: Record the bid in its local store
     H-->>B: Endorsement
     B->>L: Submit the bid

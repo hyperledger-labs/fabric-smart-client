@@ -145,9 +145,9 @@ sequenceDiagram
     participant B as Reseller B
     participant P as Promoter
     participant L as Chaguar network
-    A->>P: Sale of seat 12, reads the missing seat key
+    A->>P: Sale of seat 2, reads the missing seat key
     P-->>A: Endorsement, after its own ledger reads
-    B->>P: Sale of seat 12, reads the missing seat key
+    B->>P: Sale of seat 2, reads the missing seat key
     P-->>B: Endorsement: no seat locks
     A->>L: Submit
     L-->>A: Committed
