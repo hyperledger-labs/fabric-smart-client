@@ -222,9 +222,11 @@ func (n *Node) Start(ctx context.Context) (err error) {
 // Otherwise a failed Install ends Migrate, so no step runs on a node that cannot
 // install.
 //
+// A panic in an SDK's Install or in the StoreOpener fails Migrate with an error.
+//
 // Migrate fails on a node that was installed or migrated, and a migrated node
 // cannot be installed or started: build a new node to start after Migrate.
-func (n *Node) Migrate(ctx context.Context, opts ...migrate.Option) error {
+func (n *Node) Migrate(ctx context.Context, opts ...migrate.Option) (err error) {
 	if n.configErr != nil {
 		return n.configErr
 	}
@@ -232,6 +234,13 @@ func (n *Node) Migrate(ctx context.Context, opts ...migrate.Option) error {
 		return errors.New("cannot migrate an installed or migrated node")
 	}
 	n.migrated = true
+	var installErr error
+	defer func() {
+		if r := recover(); r != nil {
+			logger.Errorf("migrate triggered panic: %s\n%s", r, debug.Stack())
+			err = errors.Join(installErr, errors.Errorf("migrate triggered panic: %s", r))
+		}
+	}()
 	checkOnly := migrate.CheckOnly(opts...)
 	// The SDKs' store constructors take no migrate options, so the options reach
 	// them process-wide.
@@ -239,7 +248,6 @@ func (n *Node) Migrate(ctx context.Context, opts ...migrate.Option) error {
 	if err := forceSkipCreateTable(n.config, checkOnly); err != nil {
 		return err
 	}
-	var installErr error
 	for _, p := range n.sdks {
 		if err := p.Install(ctx); err != nil {
 			if !checkOnly {
