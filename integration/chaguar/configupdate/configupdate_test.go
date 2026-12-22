@@ -139,7 +139,7 @@ func (s *TestSuite) TestSucceeded() {
 // would inherit V99_0 and be refused too.
 //
 // It is also expected to produce a noisy log. On a failed apply the monitor returns before
-// updating lastVersion and lastSequence (monitor.go:236), so it re-fetches and re-refuses
+// updating lastVersion and lastSequence (see checkAndUpdate), so it re-fetches and re-refuses
 // the same configuration for as long as the network runs. checkAndUpdate wraps the fetch
 // and apply in retryWithBackoff, so one round refuses the configuration six times, sleeping
 // 1+2+4+8+16 seconds between attempts -- about half a minute -- and because the poll loop

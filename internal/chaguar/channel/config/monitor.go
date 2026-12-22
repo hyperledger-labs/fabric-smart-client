@@ -8,10 +8,12 @@ package config
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 
 	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/protoutil"
@@ -50,12 +52,24 @@ type OrderingService interface {
 	Configure(consensusType string, orderers []*grpcconn.ConnectionConfig) error
 }
 
+// Ledger reads the channel's blocks from the committer.
+//
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/ledger.go -fake-name Ledger . Ledger
+type Ledger interface {
+	// Height returns the number of blocks in the ledger.
+	Height(ctx context.Context) (uint64, error)
+
+	// GetBlockByNumber returns the block at the given number.
+	GetBlockByNumber(ctx context.Context, number uint64) (*cb.Block, error)
+}
+
 // ChannelConfigMonitor implements the monitor
 type ChannelConfigMonitor struct {
 	config            *Config
 	queryService      QueryService
 	membershipService MembershipService
 	orderingService   OrderingService
+	ledger            Ledger
 	configService     config.Network
 	network           string
 	channel           string
@@ -76,6 +90,7 @@ func NewChannelConfigMonitor(
 	queryService QueryService,
 	membershipService MembershipService,
 	orderingService OrderingService,
+	ledger Ledger,
 	configService config.Network,
 	network string,
 	channel string,
@@ -92,6 +107,9 @@ func NewChannelConfigMonitor(
 	if orderingService == nil {
 		return nil, errors.New("orderingService cannot be nil")
 	}
+	if ledger == nil {
+		return nil, errors.New("ledger cannot be nil")
+	}
 	if configService == nil {
 		return nil, errors.New("configService cannot be nil")
 	}
@@ -104,6 +122,7 @@ func NewChannelConfigMonitor(
 		queryService:      queryService,
 		membershipService: membershipService,
 		orderingService:   orderingService,
+		ledger:            ledger,
 		configService:     configService,
 		network:           network,
 		channel:           channel,
@@ -229,16 +248,21 @@ func (m *ChannelConfigMonitor) checkAndUpdate() error {
 		logger.Debugf("New config detected for [%s:%s], version: %d -> %d, sequence: %d -> %d",
 			m.network, m.channel, m.lastVersion, configInfo.Version, m.lastSequence, sequence)
 
-		// Apply the configuration update
-		if err := m.applyConfigUpdate(configInfo.Envelope); err != nil {
-			return errors.Wrap(err, "failed to apply config update")
+		// Membership validates a configuration against its predecessor only, so
+		// configurations committed between two polls are applied one by one.
+		if seqErr == nil && m.lastSequence >= 0 && int64(sequence) > m.lastSequence+1 {
+			if err := m.catchUp(sequence); err != nil {
+				return errors.Wrap(err, "failed to catch up on skipped config updates")
+			}
+		} else {
+			if err := m.applyConfigUpdate(configInfo.Envelope); err != nil {
+				return errors.Wrap(err, "failed to apply config update")
+			}
+			if seqErr == nil {
+				m.lastSequence = int64(sequence)
+			}
 		}
-
-		// Update the last processed config version and sequence
 		m.lastVersion = int64(configInfo.Version)
-		if seqErr == nil {
-			m.lastSequence = int64(sequence)
-		}
 		logger.Debugf("Config update applied successfully for [%s:%s], new version: %d",
 			m.network, m.channel, configInfo.Version)
 
@@ -263,6 +287,101 @@ func extractConfigSequence(env *cb.Envelope) (uint64, error) {
 	}
 
 	return configEnvelope.GetConfig().GetSequence(), nil
+}
+
+// catchUp applies, oldest first, the configurations committed after
+// lastSequence up to sequence target, reading them from the ledger: every
+// block's last config index names the block holding the configuration in force
+// at it. It fails if the ledger does not yet hold the configuration at sequence
+// target, after applying those it does hold. Each call reads the height and the
+// blocks from whichever committer is healthy, so committers at different
+// heights can make a read fail; the retry of the check covers that.
+func (m *ChannelConfigMonitor) catchUp(target uint64) error {
+	next, err := m.ledger.Height(m.ctx)
+	if err != nil {
+		return errors.Wrap(err, "failed to get ledger height")
+	}
+
+	var envs []*cb.Envelope
+	var seqs []int64
+	var prev uint64 // sequence of the config visited before, 0 before the first
+	for next > 0 {
+		blk, err := m.ledger.GetBlockByNumber(m.ctx, next-1)
+		if err != nil {
+			return err
+		}
+		idx, err := lastConfigIndex(blk)
+		if err != nil {
+			return errors.Wrapf(err, "failed to get last config index of block [%d]", next-1)
+		}
+		// idx < next ends the walk at block 0 at the latest.
+		if idx >= next {
+			return errors.Errorf("block [%d] names config block [%d], which is not before it", next-1, idx)
+		}
+		if idx != next-1 {
+			if blk, err = m.ledger.GetBlockByNumber(m.ctx, idx); err != nil {
+				return err
+			}
+		}
+		env, err := protoutil.ExtractEnvelope(blk, 0)
+		if err != nil {
+			return errors.Wrapf(err, "failed to get config transaction of block [%d]", idx)
+		}
+		seq, err := extractConfigSequence(env)
+		if err != nil {
+			return errors.Wrapf(err, "failed to get config sequence of block [%d]", idx)
+		}
+		// A real chain drops by exactly one per config. Requiring it bounds the
+		// walk by the first sequence seen rather than by the reported height.
+		// ponytail: a committer that fabricates a long consistent chain still
+		// costs one walk step per sequence; cap the steps if that ever matters.
+		if prev != 0 && seq+1 != prev {
+			return errors.Errorf("config block [%d] has sequence [%d], expected [%d]", idx, seq, prev-1)
+		}
+		prev = seq
+		if int64(seq) <= m.lastSequence {
+			break
+		}
+		// A config the query service does not report yet is left for the poll
+		// that does, so the version recorded below matches the sequence.
+		if seq <= target {
+			envs = append(envs, env)
+			seqs = append(seqs, int64(seq))
+		}
+		next = idx
+	}
+
+	for i, env := range slices.Backward(envs) {
+		if err := m.applyConfigUpdate(env); err != nil {
+			return errors.Wrapf(err, "failed to apply config update at sequence [%d]", seqs[i])
+		}
+		m.lastSequence = seqs[i]
+	}
+	if m.lastSequence < int64(target) {
+		return errors.Errorf("ledger holds config up to sequence [%d], query service reports [%d]", m.lastSequence, target)
+	}
+	return nil
+}
+
+// lastConfigIndex returns the number of the block holding the configuration in
+// force at blk, read from its signatures metadata.
+func lastConfigIndex(blk *cb.Block) (uint64, error) {
+	md := blk.GetMetadata().GetMetadata()
+	if len(md) <= int(cb.BlockMetadataIndex_SIGNATURES) {
+		return 0, errors.New("block has no signatures metadata")
+	}
+	m := &cb.Metadata{}
+	if err := proto.Unmarshal(md[cb.BlockMetadataIndex_SIGNATURES], m); err != nil {
+		return 0, errors.Wrap(err, "failed to unmarshal signatures metadata")
+	}
+	obm := &cb.OrdererBlockMetadata{}
+	if err := proto.Unmarshal(m.GetValue(), obm); err != nil {
+		return 0, errors.Wrap(err, "failed to unmarshal orderer block metadata")
+	}
+	if obm.GetLastConfig() == nil {
+		return 0, errors.New("block metadata names no last config block")
+	}
+	return obm.GetLastConfig().GetIndex(), nil
 }
 
 // applyConfigUpdate applies the configuration update to membership and ordering services

@@ -16,8 +16,11 @@ import (
 	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc"
+	"google.golang.org/protobuf/proto"
 
 	finalityimpl "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/finality"
+	finalitymock "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/finality/mock"
 	cmock "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
@@ -27,6 +30,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/peerclient"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/lazy"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/finality"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
@@ -554,6 +558,17 @@ func (s *stubFNS) ConfigService() driver.ConfigService     { return s.configServ
 func (s *stubFNS) OrderingService() driver.Ordering        { return s.orderingService }
 func (s *stubFNS) LocalMembership() driver.LocalMembership { return s.localMembership }
 
+func TestNewChannelConfigMonitor_NoLedger(t *testing.T) {
+	t.Parallel()
+
+	nw := &stubFNS{name: "testnet", configService: &fdrivermock.ConfigService{}, orderingService: &dummyOrdering{}}
+	qsProvider := &mockQueryServiceProvider{qs: &cmock.QueryService{}}
+
+	monitor, err := newChannelConfigMonitor(nw, nw.configService, "mychannel", &stubMembershipService{}, qsProvider, nil)
+	require.ErrorContains(t, err, "no ledger for channel [mychannel]")
+	assert.Nil(t, monitor)
+}
+
 func TestNewChannelConfigMonitor_QueryServiceError(t *testing.T) {
 	t.Parallel()
 
@@ -561,7 +576,7 @@ func TestNewChannelConfigMonitor_QueryServiceError(t *testing.T) {
 	nw := &stubFNS{name: "testnet"}
 	memService := &stubMembershipService{}
 
-	monitor, err := newChannelConfigMonitor(nw, nw.configService, "mychannel", memService, qsProvider)
+	monitor, err := newChannelConfigMonitor(nw, nw.configService, "mychannel", memService, qsProvider, nil)
 	require.ErrorContains(t, err, "failed to get query service for network [testnet]")
 	assert.Nil(t, monitor)
 }
@@ -582,7 +597,7 @@ func TestNewChannelConfigMonitor_NewConfigError(t *testing.T) {
 	}
 	memService := &stubMembershipService{}
 
-	monitor, err := newChannelConfigMonitor(nw, nw.configService, "mychannel", memService, qsProvider)
+	monitor, err := newChannelConfigMonitor(nw, nw.configService, "mychannel", memService, qsProvider, nil)
 	require.ErrorContains(t, err, "failed to create channel config monitor config")
 	assert.Nil(t, monitor)
 }
@@ -600,7 +615,7 @@ func TestNewChannelConfigMonitor_NewMonitorError(t *testing.T) {
 	memService := &stubMembershipService{}
 
 	// Channel name empty causes NewChannelConfigMonitor to fail
-	monitor, err := newChannelConfigMonitor(nw, nw.configService, "", memService, qsProvider)
+	monitor, err := newChannelConfigMonitor(nw, nw.configService, "", memService, qsProvider, &stubLedger{})
 	require.ErrorContains(t, err, "failed to create channel config monitor for channel []")
 	assert.Nil(t, monitor)
 }
@@ -625,7 +640,7 @@ func TestNewChannelConfigMonitor_NotStarted(t *testing.T) {
 	}
 	memService := &stubMembershipService{}
 
-	monitor, err := newChannelConfigMonitor(nw, nw.configService, "mychannel", memService, qsProvider)
+	monitor, err := newChannelConfigMonitor(nw, nw.configService, "mychannel", memService, qsProvider, &stubLedger{})
 	require.NoError(t, err)
 	require.NotNil(t, monitor)
 	assert.False(t, monitor.IsRunning())
@@ -644,4 +659,30 @@ func holderOf[V any](v V) lazy.Holder[V] {
 // adapterFor returns an adapter whose manager is m.
 func adapterFor(m finality.Manager) *finalityServiceAdapter {
 	return &finalityServiceAdapter{manager: holderOf(m)}
+}
+
+// TestLedgerAdapterKeepsTheBlockMetadata pins what the config monitor relies on:
+// a block from the Chaguar ledger hands over its metadata, which driver.Block
+// does not expose.
+func TestLedgerAdapterKeepsTheBlockMetadata(t *testing.T) {
+	t.Parallel()
+	raw := &cb.Block{
+		Header:   &cb.BlockHeader{Number: 4},
+		Data:     &cb.BlockData{Data: [][]byte{[]byte("tx")}},
+		Metadata: &cb.BlockMetadata{Metadata: [][]byte{[]byte("signatures")}},
+	}
+	client := &finalitymock.SidecarServiceClient{}
+	client.GetBlockByNumberReturns(raw, nil)
+	client.GetBlockchainInfoReturns(&cb.BlockchainInfo{Height: 5}, nil)
+	a := &ledgerAdapter{ledger: ledger.NewWithClientFactory(func(*grpc.ClientConn) (committerpb.SidecarServiceClient, *grpc.ClientConn, error) {
+		return client, nil, nil
+	}, &cmock.QueryService{})}
+
+	height, err := a.Height(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, uint64(5), height)
+
+	got, err := a.GetBlockByNumber(t.Context(), 4)
+	require.NoError(t, err)
+	assert.True(t, proto.Equal(raw, got))
 }
