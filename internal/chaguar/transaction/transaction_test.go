@@ -2039,7 +2039,10 @@ func TestTransactionBytesCarryChannelKey(t *testing.T) {
 	require.NotContains(t, string(raw), `"Key"`)
 }
 
-func TestTransactionChannelKeyViaFabricWrapper(t *testing.T) {
+// TestFabricTransactionChannelKey checks that fabric.Transaction.ChannelKey sees the
+// channel key of a Chaguar transaction, propagates read errors, and returns nil for a
+// transaction bound to no channel.
+func TestFabricTransactionChannelKey(t *testing.T) {
 	t.Parallel()
 	key := &fdriver.ChannelKey{Platform: chaguarpb.Platform, Channel: "ch1", GenesisHash: []byte("genesis")}
 	ch := &fdrivermock.Channel{}
@@ -2054,6 +2057,10 @@ func TestTransactionChannelKeyViaFabricWrapper(t *testing.T) {
 	ch.ChannelKeyReturns(nil, wantErr)
 	got, err = ftx.ChannelKey(t.Context())
 	require.ErrorIs(t, err, wantErr)
+	require.Nil(t, got)
+
+	got, err = fabric.NewTransaction(nil, &Transaction{TTxID: "tx2"}).ChannelKey(t.Context())
+	require.NoError(t, err)
 	require.Nil(t, got)
 }
 
