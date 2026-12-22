@@ -11,6 +11,7 @@ import (
 	"database/sql"
 	sqldriver "database/sql/driver"
 	"io"
+	"strings"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -354,32 +355,55 @@ func TestCreateSchema(t *testing.T) {
 }
 
 // A write with no Raw bytes is a delete: the version is cleared so the row
-// records the absence rather than a stale version.
+// records the absence rather than a stale version, and the metadata goes with
+// the value.
 func TestUpsertStates_Delete(t *testing.T) {
 	t.Parallel()
 	store, _ := newVaultMockT(t)
 
-	_, args, err := store.UpsertStates(fstore.VaultWrites{
+	statements, err := store.UpsertStatements(fstore.VaultWrites{
 		"ns": {"k1": driver.VaultValue{Raw: nil, Version: []byte("1")}},
 	}, fstore.VaultMetaWrites{})
 	require.NoError(t, err)
-	require.Equal(t, []any{"ns", "k1", []byte(nil), driver.RawVersion(nil), []byte{}}, args)
+	require.Len(t, statements, 1)
+	require.True(t, strings.HasSuffix(statements[0].Query, "metadata = EXCLUDED.metadata"), statements[0].Query)
+	require.Contains(t, statements[0].Query, "val = EXCLUDED.val")
+	require.Equal(t, []any{"ns", "k1", []byte(nil), driver.RawVersion(nil), []byte{}}, statements[0].Params)
+}
+
+// A delete clears the metadata even when the transaction also writes it, as
+// Fabric commits a delete.
+func TestUpsertStates_DeleteWithMetadata(t *testing.T) {
+	t.Parallel()
+	store, _ := newVaultMockT(t)
+
+	statements, err := store.UpsertStatements(fstore.VaultWrites{
+		"ns": {"k1": driver.VaultValue{Raw: nil, Version: []byte("1")}},
+	}, fstore.VaultMetaWrites{
+		"ns": {"k1": fstore.VaultMetadataValue{Metadata: map[string][]byte{"m": []byte("v")}, Version: []byte("1")}},
+	})
+	require.NoError(t, err)
+	require.Len(t, statements, 1)
+	require.Equal(t, []any{"ns", "k1", []byte(nil), driver.RawVersion(nil), []byte{}}, statements[0].Params)
 }
 
 // A metadata write with no matching value write still produces a row, via the
-// second loop over metaWrites.
+// second loop over metaWrites, and keeps the stored value on a conflict.
 func TestUpsertStates_MetaOnly(t *testing.T) {
 	t.Parallel()
 	store, _ := newVaultMockT(t)
 
-	query, args, err := store.UpsertStates(fstore.VaultWrites{}, fstore.VaultMetaWrites{
+	statements, err := store.UpsertStatements(fstore.VaultWrites{}, fstore.VaultMetaWrites{
 		"ns": {"k1": fstore.VaultMetadataValue{
 			Metadata: map[string][]byte{"m": []byte("v")},
 			Version:  []byte("1"),
 		}},
 	})
 	require.NoError(t, err)
+	require.Len(t, statements, 1)
+	query, args := statements[0].Query, statements[0].Params
 	require.Contains(t, query, "INSERT INTO state")
+	require.True(t, strings.HasSuffix(query, "DO UPDATE SET kversion = EXCLUDED.kversion, metadata = EXCLUDED.metadata"), query)
 	require.Len(t, args, 5)
 	require.Equal(t, "ns", args[0])
 	require.Equal(t, "k1", args[1])
@@ -397,7 +421,7 @@ func TestUpsertStates_VersionMismatch(t *testing.T) {
 	t.Parallel()
 	store, _ := newVaultMockT(t)
 
-	_, args, err := store.UpsertStates(fstore.VaultWrites{
+	statements, err := store.UpsertStatements(fstore.VaultWrites{
 		"ns": {"k1": driver.VaultValue{Raw: []byte("v"), Version: []byte("1")}},
 	}, fstore.VaultMetaWrites{
 		"ns": {"k1": fstore.VaultMetadataValue{
@@ -406,15 +430,17 @@ func TestUpsertStates_VersionMismatch(t *testing.T) {
 		}},
 	})
 	require.NoError(t, err)
-	require.Len(t, args, 5)
+	require.Len(t, statements, 1)
+	require.Len(t, statements[0].Params, 5)
 }
 
 func TestUpsertStates_NoValues(t *testing.T) {
 	t.Parallel()
 	store, _ := newVaultMockT(t)
 
-	_, _, err := store.UpsertStates(fstore.VaultWrites{}, fstore.VaultMetaWrites{})
-	require.Error(t, err)
+	statements, err := store.UpsertStatements(fstore.VaultWrites{}, fstore.VaultMetaWrites{})
+	require.NoError(t, err)
+	require.Empty(t, statements)
 }
 
 // A key with no row is not an error: the vault reports absent metadata as nil.

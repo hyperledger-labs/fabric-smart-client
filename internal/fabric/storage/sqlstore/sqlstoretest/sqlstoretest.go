@@ -819,3 +819,60 @@ func TestVaultStoreManyWrites(t *testing.T, store fstore.VaultStore) {
 		require.Equal(t, kv[r.Key], got, "state of [%s]", r.Key)
 	}
 }
+
+// TestVaultStoreKeepsUnwrittenColumn checks that Store commits a key as Fabric does: a
+// write of only the value keeps the stored metadata, a write of only the metadata keeps
+// the stored value, and a delete drops both, even with a metadata write for the key.
+func TestVaultStoreKeepsUnwrittenColumn(t *testing.T, store fstore.VaultStore) {
+	t.Helper()
+	ctx := t.Context()
+	meta := map[string][]byte{"m": []byte("1")}
+
+	require.NoError(t, store.Store(ctx, fstore.TxWrites{
+		TxID:       "tx1",
+		Writes:     fstore.VaultWrites{"ns": {"k": {Raw: []byte("v1"), Version: []byte("1")}}},
+		MetaWrites: fstore.VaultMetaWrites{"ns": {"k": {Metadata: meta, Version: []byte("1")}}},
+	}))
+
+	require.NoError(t, store.Store(ctx, fstore.TxWrites{
+		TxID:   "tx2",
+		Writes: fstore.VaultWrites{"ns": {"k": {Raw: []byte("v2"), Version: []byte("2")}}},
+	}))
+	gotMeta, _, err := store.GetStateMetadata(ctx, "ns", "k")
+	require.NoError(t, err)
+	require.Equal(t, meta, gotMeta, "a value write keeps the metadata")
+
+	meta = map[string][]byte{"m": []byte("2")}
+	require.NoError(t, store.Store(ctx, fstore.TxWrites{
+		TxID:       "tx3",
+		MetaWrites: fstore.VaultMetaWrites{"ns": {"k": {Metadata: meta, Version: []byte("3")}}},
+	}))
+	got, err := store.GetState(ctx, "ns", "k")
+	require.NoError(t, err)
+	require.EqualValues(t, "v2", got.Raw, "a metadata write keeps the value")
+	gotMeta, _, err = store.GetStateMetadata(ctx, "ns", "k")
+	require.NoError(t, err)
+	require.Equal(t, meta, gotMeta)
+
+	require.NoError(t, store.Store(ctx, fstore.TxWrites{
+		TxID:   "tx4",
+		Writes: fstore.VaultWrites{"ns": {"k": {Raw: nil, Version: []byte("4")}}},
+	}))
+	gotMeta, _, err = store.GetStateMetadata(ctx, "ns", "k")
+	require.NoError(t, err)
+	require.Empty(t, gotMeta, "a delete drops the metadata")
+
+	require.NoError(t, store.Store(ctx, fstore.TxWrites{
+		TxID:       "tx5",
+		Writes:     fstore.VaultWrites{"ns": {"k": {Raw: []byte("v5"), Version: []byte("5")}}},
+		MetaWrites: fstore.VaultMetaWrites{"ns": {"k": {Metadata: meta, Version: []byte("5")}}},
+	}))
+	require.NoError(t, store.Store(ctx, fstore.TxWrites{
+		TxID:       "tx6",
+		Writes:     fstore.VaultWrites{"ns": {"k": {Raw: nil, Version: []byte("6")}}},
+		MetaWrites: fstore.VaultMetaWrites{"ns": {"k": {Metadata: meta, Version: []byte("6")}}},
+	}))
+	gotMeta, _, err = store.GetStateMetadata(ctx, "ns", "k")
+	require.NoError(t, err)
+	require.Empty(t, gotMeta, "a delete drops the metadata the transaction writes")
+}

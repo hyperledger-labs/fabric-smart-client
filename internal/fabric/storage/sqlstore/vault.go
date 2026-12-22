@@ -232,22 +232,6 @@ func (s *VaultStore) keepValid(b *sqlbuild.Builder) {
 	b.WriteString(" WHERE " + s.tables.StatusTable + ".code <> ").WriteParam(fstore.TxStatusValid)
 }
 
-// UpsertStates builds one INSERT ... ON CONFLICT DO UPDATE statement that writes
-// writes and metaWrites to the state table, five parameters per row. It returns
-// ErrNoValues if there is nothing to write. A statement with more rows than the
-// database binds parameters for fails; WriteStates has no such limit.
-func (s *VaultStore) UpsertStates(writes fstore.VaultWrites, metaWrites fstore.VaultMetaWrites) (string, []any, error) {
-	states, err := s.convertStateRows(writes, metaWrites)
-	if err != nil {
-		return "", nil, err
-	}
-	if len(states) == 0 {
-		return "", nil, sqlbuild.ErrNoValues
-	}
-	query, params := s.upsertStatesQuery(states)
-	return query, params, nil
-}
-
 // maxRowsPerUpsert bounds the rows of one upsert statement, well below the
 // parameters SQLite (32766) and Postgres (65535) bind in one statement. The
 // "Query timeout" section of docs/configuration.md states it.
@@ -255,30 +239,79 @@ const maxRowsPerUpsert = 200
 
 // WriteStates upserts writes and metaWrites into the state table inside tx, in
 // statements of at most maxRowsPerUpsert rows, so a transaction with any number
-// of writes fits the database's parameter limit. Nothing to write is not an
+// of writes fits the database's parameter limit. A key keeps the column its
+// transaction does not write: the metadata on a write of only the value, the value
+// on a write of only the metadata. A delete clears both, even with a metadata write
+// for the key. Nothing to write is not an
 // error.
 func (s *VaultStore) WriteStates(ctx context.Context, tx *sql.Tx, writes fstore.VaultWrites, metaWrites fstore.VaultMetaWrites) error {
-	states, err := s.convertStateRows(writes, metaWrites)
+	statements, err := s.upsertStates(writes, metaWrites)
 	if err != nil {
 		return errors.Wrap(err, "failed building upsert states query")
 	}
-	for rows := range slices.Chunk(states, maxRowsPerUpsert) {
-		query, params := s.upsertStatesQuery(rows)
-		logger.DebugfContext(ctx, "upserting %d rows into [%s]", len(rows), s.tables.StateTable)
-		if _, err := tx.ExecContext(ctx, query, params...); err != nil {
+	for _, st := range statements {
+		logger.DebugfContext(ctx, "upserting %d rows into [%s]", len(st.params)/5, s.tables.StateTable)
+		if _, err := tx.ExecContext(ctx, st.query, st.params...); err != nil {
 			return errors.Wrap(err, "failed writing state")
 		}
 	}
 	return nil
 }
 
+// stateRows are the rows of the state table a commit writes, by the columns their
+// transactions wrote.
+type stateRows struct {
+	// both are rows whose value and metadata were written, and deletes, which drop the
+	// metadata with the value.
+	both []sqlbuild.Tuple
+	// value are rows whose value only was written.
+	value []sqlbuild.Tuple
+	// metadata are rows whose metadata only was written.
+	metadata []sqlbuild.Tuple
+}
+
+// The columns an upsert updates on a conflict, by the kind of its rows. A row updates only
+// what its transaction wrote, as Fabric commits it (validation/tx_ops.go): writing only the
+// value keeps the stored metadata, and writing only the metadata keeps the stored value.
+const (
+	setBoth     = "val = EXCLUDED.val, kversion = EXCLUDED.kversion, metadata = EXCLUDED.metadata"
+	setValue    = "val = EXCLUDED.val, kversion = EXCLUDED.kversion"
+	setMetadata = "kversion = EXCLUDED.kversion, metadata = EXCLUDED.metadata"
+)
+
+// upsertStatement is one upsert of the state table with its parameters.
+type upsertStatement struct {
+	query  string
+	params []any
+}
+
+// upsertStates returns the upsert statements that write writes and metaWrites to the state
+// table, at most maxRowsPerUpsert rows each, five parameters per row.
+func (s *VaultStore) upsertStates(writes fstore.VaultWrites, metaWrites fstore.VaultMetaWrites) ([]upsertStatement, error) {
+	rows, err := s.convertStateRows(writes, metaWrites)
+	if err != nil {
+		return nil, err
+	}
+	var statements []upsertStatement
+	for _, kind := range []struct {
+		rows []sqlbuild.Tuple
+		set  string
+	}{{rows.both, setBoth}, {rows.value, setValue}, {rows.metadata, setMetadata}} {
+		for chunk := range slices.Chunk(kind.rows, maxRowsPerUpsert) {
+			query, params := s.upsertStatesQuery(chunk, kind.set)
+			statements = append(statements, upsertStatement{query: query, params: params})
+		}
+	}
+	return statements, nil
+}
+
 // upsertStatesQuery builds the upsert statement for rows, which must not repeat
-// an (ns, pkey).
-func (s *VaultStore) upsertStatesQuery(rows []sqlbuild.Tuple) (string, []any) {
+// an (ns, pkey), updating the columns of set on a conflict.
+func (s *VaultStore) upsertStatesQuery(rows []sqlbuild.Tuple, set string) (string, []any) {
 	return sqlbuild.NewWith(s.placeholder).
 		WriteString("INSERT INTO " + s.tables.StateTable + " (ns,pkey,val,kversion,metadata) VALUES ").
 		WriteTuples(rows).
-		WriteString(" ON CONFLICT (ns,pkey) DO UPDATE SET val = EXCLUDED.val, kversion = EXCLUDED.kversion, metadata = EXCLUDED.metadata").
+		WriteString(" ON CONFLICT (ns,pkey) DO UPDATE SET " + set).
 		Build()
 }
 
@@ -369,8 +402,8 @@ func (s *VaultStore) SetStatusesValid(txIDs []driver.TxID) (string, []any, error
 	return query, params, nil
 }
 
-func (s *VaultStore) convertStateRows(writes fstore.VaultWrites, metaWrites fstore.VaultMetaWrites) ([]sqlbuild.Tuple, error) {
-	states := make([]sqlbuild.Tuple, 0, len(writes))
+func (s *VaultStore) convertStateRows(writes fstore.VaultWrites, metaWrites fstore.VaultMetaWrites) (stateRows, error) {
+	var rows stateRows
 	for ns, write := range writes {
 		metaWrite, ok := metaWrites[ns]
 		if !ok {
@@ -380,7 +413,8 @@ func (s *VaultStore) convertStateRows(writes fstore.VaultWrites, metaWrites fsto
 			metadata := make([]byte, 0)
 			var metaVersion driver.RawVersion
 			var err error
-			if metaVal, ok := metaWrite[pkey]; ok {
+			metaVal, withMetadata := metaWrite[pkey]
+			if withMetadata {
 				metadata, err = marshallMetadata(metaVal.Metadata)
 				metaVersion = metaVal.Version
 			}
@@ -388,14 +422,21 @@ func (s *VaultStore) convertStateRows(writes fstore.VaultWrites, metaWrites fsto
 				logger.Warnf("different values passed for metadata version and data version: [%s] [%s]", metaVersion, val.Version)
 			}
 			if err != nil {
-				return nil, errors.Wrapf(err, "failed to marshal metadata for [%s:%s]", ns, pkey)
+				return stateRows{}, errors.Wrapf(err, "failed to marshal metadata for [%s:%s]", ns, pkey)
 			}
-			if len(val.Raw) == 0 {
-				// Deleting value
+			row := sqlbuild.Tuple{ns, s.encodeKey(pkey), val.Raw, val.Version, metadata}
+			switch {
+			case len(val.Raw) == 0:
+				// A delete drops the metadata with the value, even one the transaction writes.
 				logger.Debugf("setting version of [%s] to nil", pkey)
-				val.Version = nil
+				row[3] = driver.RawVersion(nil)
+				row[4] = []byte{}
+				rows.both = append(rows.both, row)
+			case withMetadata:
+				rows.both = append(rows.both, row)
+			default:
+				rows.value = append(rows.value, row)
 			}
-			states = append(states, sqlbuild.Tuple{ns, s.encodeKey(pkey), val.Raw, val.Version, metadata})
 		}
 	}
 
@@ -411,12 +452,12 @@ func (s *VaultStore) convertStateRows(writes fstore.VaultWrites, metaWrites fsto
 			}
 			metadata, err := marshallMetadata(metaVal.Metadata)
 			if err != nil {
-				return nil, errors.Wrapf(err, "failed to marshal metadata for [%s:%s]", ns, pkey)
+				return stateRows{}, errors.Wrapf(err, "failed to marshal metadata for [%s:%s]", ns, pkey)
 			}
-			states = append(states, sqlbuild.Tuple{ns, s.encodeKey(pkey), []byte{}, metaVal.Version, metadata})
+			rows.metadata = append(rows.metadata, sqlbuild.Tuple{ns, s.encodeKey(pkey), []byte{}, metaVal.Version, metadata})
 		}
 	}
-	return states, nil
+	return rows, nil
 }
 
 type dbReader interface {

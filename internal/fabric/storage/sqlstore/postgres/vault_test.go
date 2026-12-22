@@ -65,6 +65,13 @@ func TestPostgresVaultStoreManyWrites(t *testing.T) {
 	sqlstoretest.TestVaultStoreManyWrites(t, newPostgresVaultStore(t))
 }
 
+// TestPostgresVaultStoreKeepsUnwrittenColumn covers Store keeping the column a
+// transaction does not write.
+func TestPostgresVaultStoreKeepsUnwrittenColumn(t *testing.T) {
+	t.Parallel()
+	sqlstoretest.TestVaultStoreKeepsUnwrittenColumn(t, newPostgresVaultStore(t))
+}
+
 // TestPostgresVaultStore covers Store: the statuses it marks busy then valid,
 // and the states and metadata it upserts, all inside one transaction. The name
 // carries "Postgres" so CI's --run/--skip gate gives it to the container suite

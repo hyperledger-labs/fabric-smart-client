@@ -49,6 +49,12 @@ func TestVaultStoreManyWrites(t *testing.T) {
 	sqlstoretest.TestVaultStoreManyWrites(t, openSQLiteVault(t, "file:"+filepath.Join(t.TempDir(), "vault.db"), false))
 }
 
+// Store keeps the column a transaction does not write.
+func TestVaultStoreKeepsUnwrittenColumn(t *testing.T) {
+	t.Parallel()
+	sqlstoretest.TestVaultStoreKeepsUnwrittenColumn(t, openSQLiteVault(t, "file:"+filepath.Join(t.TempDir(), "vault.db"), false))
+}
+
 // The SQLite vault writes ? placeholders, which SQLite binds in time linear in
 // their number; with $N a large transaction commits several times slower.
 func TestVaultStoreWritesQuestionPlaceholders(t *testing.T) {

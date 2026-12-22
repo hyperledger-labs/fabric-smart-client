@@ -114,11 +114,13 @@ func TestVaultSQL_UpsertStates(t *testing.T) {
 	writes := fstore.VaultWrites{
 		"ns": {"k1": driver.VaultValue{Raw: []byte("v"), Version: []byte("1")}},
 	}
-	query, args, err := store.UpsertStates(writes, fstore.VaultMetaWrites{})
+	statements, err := store.UpsertStatements(writes, fstore.VaultMetaWrites{})
 	require.NoError(t, err)
+	require.Len(t, statements, 1)
+	// A write of only the value keeps the stored metadata.
 	require.Equal(t, "INSERT INTO state (ns,pkey,val,kversion,metadata) VALUES ($1,$2,$3,$4,$5) "+
-		"ON CONFLICT (ns,pkey) DO UPDATE SET val = EXCLUDED.val, kversion = EXCLUDED.kversion, metadata = EXCLUDED.metadata", query)
-	require.Equal(t, []any{"ns", "k1", []byte("v"), []byte("1"), []byte{}}, args)
+		"ON CONFLICT (ns,pkey) DO UPDATE SET val = EXCLUDED.val, kversion = EXCLUDED.kversion", statements[0].Query)
+	require.Equal(t, []any{"ns", "k1", []byte("v"), []byte("1"), []byte{}}, statements[0].Params)
 }
 
 func TestVaultSQL_SetStatusesValid(t *testing.T) {
