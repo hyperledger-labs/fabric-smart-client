@@ -181,6 +181,18 @@ type WrappedTransaction struct {
 	TransactionType driver.TransactionType
 }
 
+// ChannelKey forwards to the wrapped transaction when it exposes one, and returns
+// nil, nil otherwise.
+func (w *WrappedTransaction) ChannelKey(ctx context.Context) (*driver.ChannelKey, error) {
+	keyed, ok := w.Transaction.(interface {
+		ChannelKey(ctx context.Context) (*driver.ChannelKey, error)
+	})
+	if !ok {
+		return nil, nil
+	}
+	return keyed.ChannelKey(ctx)
+}
+
 func (w *WrappedTransaction) Bytes() ([]byte, error) {
 	raw, err := w.Transaction.Bytes()
 	if err != nil {

@@ -21,6 +21,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/transaction/mock"
 	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
@@ -222,6 +223,45 @@ func TestWrappedTransaction_BytesWithoutKey(t *testing.T) {
 	b, err := wt.Bytes()
 	require.NoError(t, err)
 	require.NotContains(t, string(b), `"Key"`)
+}
+
+// TestWrappedTransaction_ChannelKey checks that fabric.Transaction.ChannelKey sees the
+// channel key of a Fabric transaction returned by Manager.NewTransaction, propagates read
+// errors, and returns nil when the wrapped transaction exposes no key.
+func TestWrappedTransaction_ChannelKey(t *testing.T) {
+	t.Parallel()
+	key := &driver.ChannelKey{Platform: "fabric", Channel: "ch1", GenesisHash: []byte("genesis")}
+	ch := &fdrivermock.Channel{}
+	ch.ChannelKeyReturns(key, nil)
+	cp := &mock.ChannelProvider{}
+	cp.ChannelReturns(ch, nil)
+
+	m := transaction.NewManager()
+	m.AddTransactionFactory(driver.EndorserTransaction, transaction.NewEndorserTransactionFactory("net1", cp, nil))
+	dtx, err := m.NewTransaction(t.Context(), driver.TransactionSpec{
+		Channel:         "ch1",
+		TransactionType: driver.EndorserTransaction,
+	})
+	require.NoError(t, err)
+
+	ftx := fabric.NewTransaction(nil, dtx)
+	got, err := ftx.ChannelKey(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, key, got)
+
+	wantErr := errors.New("ledger unavailable")
+	ch.ChannelKeyReturns(nil, wantErr)
+	got, err = ftx.ChannelKey(t.Context())
+	require.ErrorIs(t, err, wantErr)
+	require.Nil(t, got)
+
+	plain := fabric.NewTransaction(nil, &transaction.WrappedTransaction{
+		Transaction:     &fdrivermock.Transaction{},
+		TransactionType: driver.EndorserTransaction,
+	})
+	got, err = plain.ChannelKey(t.Context())
+	require.NoError(t, err)
+	require.Nil(t, got)
 }
 
 func TestManager_ComputeTxID(t *testing.T) {
