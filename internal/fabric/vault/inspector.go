@@ -132,6 +132,9 @@ func (i *Inspector) Namespaces() []vstore.Namespace {
 	for ns := range i.Rws.Writes {
 		mergedMaps[ns] = struct{}{}
 	}
+	for ns := range i.Rws.MetaWrites {
+		mergedMaps[ns] = struct{}{}
+	}
 
 	return slices.Collect(maps.Keys(mergedMaps))
 }

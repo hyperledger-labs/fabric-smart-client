@@ -142,6 +142,9 @@ func (i *Interceptor) Namespaces() []string {
 	for ns := range i.rws.Writes {
 		mergedMaps[ns] = struct{}{}
 	}
+	for ns := range i.rws.MetaWrites {
+		mergedMaps[ns] = struct{}{}
+	}
 
 	return slices.Collect(maps.Keys(mergedMaps))
 }

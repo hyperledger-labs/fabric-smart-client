@@ -174,3 +174,13 @@ func TestInspectorGetStateOptions(t *testing.T) {
 	_, err = i.GetState(t.Context(), "ns", "key", driver.FromStorage)
 	require.NoError(t, err)
 }
+
+// Namespaces includes a namespace the RWSet only writes metadata in.
+func TestInspectorNamespacesIncludesMetadataWrites(t *testing.T) {
+	t.Parallel()
+	i := newTestInspector()
+	i.Rws.ReadSet.Add("reads", "key", nil)
+	require.NoError(t, i.Rws.MetaWriteSet.Add("metadata", "key", map[string][]byte{"m": []byte("1")}))
+
+	require.ElementsMatch(t, []vstore.Namespace{"reads", "metadata"}, i.Namespaces())
+}
