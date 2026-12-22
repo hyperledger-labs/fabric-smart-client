@@ -189,6 +189,7 @@ func TestFinalityServiceAdapter_IsFinal_Invalid(t *testing.T) {
 
 	err := <-errCh
 	require.ErrorIs(t, err, driver.ErrTransactionInvalid)
+	require.NotErrorIs(t, err, driver.ErrFinalityTimeout)
 	require.ErrorContains(t, err, "transaction [tx-invalid] is invalid: mvcc conflict")
 }
 
@@ -264,10 +265,11 @@ func TestFinalityServiceAdapter_IsFinal_Unknown(t *testing.T) {
 	require.Eventually(t, func() bool { return mgr.AddCallsCount() == 1 }, 100*time.Millisecond, time.Millisecond)
 	listener := mgr.GetAddCall(0).listener
 
-	listener.OnStatus(ctx, "tx-unknown", driver.Unknown, "timeout")
+	listener.OnStatus(ctx, "tx-unknown", driver.Unknown, "")
 
 	err := <-errCh
-	require.ErrorContains(t, err, "status is unknown")
+	require.ErrorIs(t, err, driver.ErrFinalityTimeout)
+	require.ErrorContains(t, err, "no verdict for transaction [tx-unknown]: finality timeout")
 	require.NotErrorIs(t, err, driver.ErrTransactionInvalid)
 }
 

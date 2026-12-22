@@ -84,7 +84,9 @@ func (f *finalityServiceAdapter) get() (finality.Manager, error) { return f.mana
 
 // IsFinal implements driver.Finality: it registers a finality listener for txID
 // and waits for its status. An Invalid status returns an error wrapping
-// fdriver.ErrTransactionInvalid, unless the committer reported a duplicate txID.
+// fdriver.ErrTransactionInvalid, unless the committer reported a duplicate txID,
+// and an Unknown status, which the manager reports when it has no verdict, one
+// wrapping fdriver.ErrFinalityTimeout.
 func (f *finalityServiceAdapter) IsFinal(ctx context.Context, txID string) error {
 	manager, err := f.get()
 	if err != nil {
@@ -113,7 +115,7 @@ func (f *finalityServiceAdapter) IsFinal(ctx context.Context, txID string) error
 				}
 				err = errors.Wrapf(fdriver.ErrTransactionInvalid, "transaction [%s] is invalid: %s", txID, statusMessage)
 			case fdriver.Unknown:
-				err = errors.Errorf("transaction [%s] status is unknown: %s", txID, statusMessage)
+				err = errors.Wrapf(fdriver.ErrFinalityTimeout, "no verdict for transaction [%s]", txID)
 			default:
 				err = errors.Errorf("transaction [%s] has unexpected status %d: %s", txID, status, statusMessage)
 			}
