@@ -16,12 +16,15 @@ const (
 	sigDigits = 6 // Number of significant digits for rounding bucket values
 )
 
-// ExponentialBucketTimeRange returns as many histogram bucket bounds as
-// buckets, in seconds, from start to end. The first bound is start and the last
-// is end; the gaps from start to the later bounds grow by a roughly constant
-// factor, so the bounds spread exponentially. The bounds are rounded to a few
-// significant digits. If buckets is 1 or less, or end is not after start, it
-// returns start only.
+// ExponentialBucketTimeRange returns up to buckets strictly increasing
+// histogram bucket bounds, in seconds, from start to end. The first bound is
+// start and the last is end; the gaps from start to the later bounds grow by a
+// roughly constant factor, so the bounds spread exponentially. The bounds are
+// rounded to a few significant digits, and a bound that would not be greater
+// than the one before it is dropped, so a range under a millisecond, or one too
+// narrow for its distance from zero, can return fewer than buckets bounds. If
+// buckets is 1 or less, or end is not after start, it returns start only; so it
+// does if start and end round to the same value.
 func ExponentialBucketTimeRange(start, end time.Duration, buckets int) []float64 {
 	if buckets <= 1 {
 		return []float64{roundToSignificantDigits(start.Seconds())}
@@ -33,17 +36,23 @@ func ExponentialBucketTimeRange(start, end time.Duration, buckets int) []float64
 	}
 
 	// Calculate factor more safely using Pow instead of Exp(Log(...))
-	// This ensures we generate exactly 'buckets' number of buckets
 	factor := math.Pow(float64(interval)/precision, 1.0/float64(buckets-1))
 
 	bs := make([]float64, 0, buckets)
 	bs = append(bs, roundToSignificantDigits(start.Seconds()))
 
-	// Generate exactly buckets-1 additional buckets
+	// Generate up to buckets-1 additional buckets
 	for i := 1; i < buckets; i++ {
-		v := min(time.Duration(math.Pow(factor, float64(i))*precision), interval)
+		v := interval // the last bound is end, free of float truncation
+		if i < buckets-1 {
+			v = min(time.Duration(math.Pow(factor, float64(i))*precision), interval)
+		}
 		// Round to sigDigits significant digits to avoid ugly floating-point representations
-		bs = append(bs, roundToSignificantDigits((start + v).Seconds()))
+		b := roundToSignificantDigits((start + v).Seconds())
+		// Prometheus panics on bounds that are not strictly increasing.
+		if b > bs[len(bs)-1] {
+			bs = append(bs, b)
+		}
 	}
 
 	return bs
