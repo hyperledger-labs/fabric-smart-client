@@ -77,7 +77,8 @@ type Config struct {
 	// peer or orderer endpoint configures, under the same yaml keys.
 	Endpoints []grpcconn.ConnectionConfig `yaml:"endpoints,omitempty"`
 	// RequestTimeout is the timeout for gRPC requests. For the query service it is the
-	// deadline of each query, and a non-positive value falls back to DefaultRequestTimeout.
+	// deadline of each attempt of a query (a query that fails with Unavailable is retried
+	// once), and a non-positive value falls back to DefaultRequestTimeout.
 	// For the notification service it is sent to the committer as the subscription timeout,
 	// where a non-positive value selects the committer's own (maximum) timeout.
 	RequestTimeout time.Duration `yaml:"requestTimeout,omitempty"`

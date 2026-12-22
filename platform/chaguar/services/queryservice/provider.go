@@ -34,16 +34,19 @@ type ConfigTransactionInfo struct {
 
 // QueryService queries the committer's query service of one network.
 //
-// Every query runs under ctx and under its own deadline, the query service's requestTimeout,
-// whichever ends first. A query whose endpoint is unavailable is retried once on another
-// endpoint, if one is configured.
+// A query that fails with codes.Unavailable is retried once, on another configured
+// endpoint when one is healthy. Each attempt runs under ctx and under
+// queryService.requestTimeout, whichever ends first.
 //
 // Implemented by FSC only; methods may be added in minor releases.
 type QueryService interface {
-	// GetState returns the committed value of key in ns, or nil if key does not exist.
+	// GetState returns the committed value of key in ns, or nil if key does not exist. A
+	// deleted key may come back as a value with empty Raw instead of nil, so callers treat
+	// both alike.
 	GetState(ctx context.Context, ns, key string) (*driver.VaultValue, error)
 	// GetStates returns the committed values of the given keys per namespace, in one query.
-	// A key that does not exist is missing from the result.
+	// A key that does not exist is missing from the result; a deleted key may come back
+	// with empty Raw instead.
 	GetStates(ctx context.Context, keys map[string][]string) (map[string]map[string]driver.VaultValue, error)
 	// GetTransactionStatus returns the status of txID, a committerpb.Status of
 	// github.com/Chaguar/common, and an error if the committer does not know txID.

@@ -22,17 +22,17 @@ var ErrTxNotFound = errors.New("tx not found")
 //
 // On a Fabric network, IsFinal returns an error that wraps it and names the
 // last known status of the transaction when the channel's finality timeout
-// elapses. A driver without such a timeout waits for ctx.
+// elapses.
 var ErrFinalityTimeout = errors.New("finality timeout")
 
 // ErrTransactionInvalid signals that a transaction has status Invalid, for
 // instance because a concurrent transaction changed a key it read first.
 //
 // IsFinal wraps it when the status of the transaction is Invalid, on every
-// driver, and for no other outcome: a timeout, an Unknown status or a
-// failed broadcast does not wrap it. The error text names the transaction and,
-// where known, the reason. A caller can rebuild such a transaction and submit
-// it again.
+// driver, except for the duplicate-txID verdict below, and for no other outcome:
+// a timeout, an Unknown status or a failed broadcast does not wrap it. The error
+// text names the transaction and, where known, the reason. A caller can rebuild
+// such a transaction and submit it again.
 //
 // A duplicate-txID verdict that this node did not check against its vault
 // does not wrap it, because the envelope rejected as a duplicate may be a copy

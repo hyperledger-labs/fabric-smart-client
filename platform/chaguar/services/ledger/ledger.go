@@ -24,10 +24,10 @@ import (
 
 // ledger implements driver.Ledger for a Chaguar network.
 type ledger struct {
-	// newClient returns the committer client for one attempt and its connection, avoiding the
-	// connection skip. It picks among connections that already exist and dials
+	// newClient returns the committer client for one attempt and its connection, preferring a
+	// connection other than skip. It picks among connections that already exist and dials
 	// nothing, so calling it per attempt is cheap, and a call that finds its committer
-	// unavailable is retried on another committer of the node's organization.
+	// unavailable is retried on another configured committer if one is healthy.
 	newClient func(skip *grpc.ClientConn) (committerpb.SidecarServiceClient, *grpc.ClientConn, error)
 	// queryService is the QueryService for querying transaction status.
 	queryService queryservice.QueryService
@@ -37,7 +37,8 @@ type ledger struct {
 // newClient on every call, so it uses whichever committer is healthy at that moment rather
 // than the one it started with. When a call fails with codes.Unavailable, it takes a client
 // again with the failed connection as skip and retries the call once, so the ledger follows
-// the node to another committer of its organization. The first call passes a nil skip.
+// the node to another configured committer if one is healthy. The first call passes a
+// nil skip.
 // Tests use it to build a ledger on a fake sidecar.
 func NewWithClientFactory(newClient func(skip *grpc.ClientConn) (committerpb.SidecarServiceClient, *grpc.ClientConn, error), queryService queryservice.QueryService) driver.Ledger {
 	return &ledger{
@@ -227,12 +228,14 @@ func (t *processedTransaction) Results() []byte {
 	return t.results
 }
 
-// ValidationCode returns the validation code of the transaction.
+// ValidationCode returns the status of the transaction, a committerpb.Status of
+// github.com/Chaguar/common.
 func (t *processedTransaction) ValidationCode() int32 {
 	return t.validationCode
 }
 
-// IsValid returns true if the transaction was committed (validation code 0).
+// IsValid reports whether the committer committed the transaction
+// (committerpb.Status_COMMITTED).
 func (t *processedTransaction) IsValid() bool {
 	return t.validationCode == int32(committerpb.Status_COMMITTED)
 }
