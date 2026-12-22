@@ -7,7 +7,10 @@
 # generate.sh [--local] VERSION [DIR] writes the storage fixtures of FSC release
 # VERSION into DIR, by default VERSION/ next to this script: it builds and runs
 # generate.go against that release (Postgres runs in a Docker container), and
-# writes SHA256SUMS. See README.md.
+# writes SHA256SUMS. See README.md. With --local, and for a release whose tag
+# has dump.go, dump.go from this checkout starts Postgres, runs the release's
+# generate.go against it and dumps the database with migratetest.DumpPostgres;
+# v0.32.0 and v0.33.0 run their own generate.go, which dumps Postgres itself.
 #
 # The Fabric SQL drivers generate.go uses are internal from v0.32.0 on, so it
 # runs inside the FSC module: with --local in the repository checkout this script
@@ -63,7 +66,7 @@ elif ! before_v032; then
   if [[ -f "$worktree/$rel/dump.go" ]]; then
     (cd "$root" && go run "./$rel/dump.go" "$out" "$worktree" go run "./$rel/generate.go" "$out")
   else
-    # Releases v0.32.0..v0.33.0 predate the writer/dumper split and carry their own dump code.
+    # v0.32.0 and v0.33.0 have no dump.go: their generate.go dumps Postgres itself.
     (cd "$worktree" && go run "./$rel/generate.go" "$out")
   fi
 else

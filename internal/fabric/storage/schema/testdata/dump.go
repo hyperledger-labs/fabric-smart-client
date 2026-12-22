@@ -31,30 +31,41 @@ func main() {
 	if len(os.Args) < 4 {
 		fail(errors.New("usage: dump <output dir> <writer dir> <writer cmd> [args...]"))
 	}
-	out, writerDir := os.Args[1], os.Args[2]
-	writerArgs := append(os.Args[4:], "")
-	ctx := context.Background()
+	fail(run(context.Background(), os.Args[1], os.Args[2], os.Args[3], os.Args[4:]))
+}
 
+// run starts Postgres, runs the writer in writerDir with the data source as its last
+// argument, and writes the dump of the database to out/fsc.postgres.json. It removes
+// the container on every return.
+func run(ctx context.Context, out, writerDir, writer string, args []string) error {
 	terminate, ds, err := postgrestest.StartPostgres(ctx, postgrestest.ConfigFromEnv(), nil)
-	fail(err)
+	if err != nil {
+		return err
+	}
 	defer terminate()
 
-	writerArgs[len(writerArgs)-1] = ds
-	cmd := exec.CommandContext(ctx, os.Args[3], writerArgs...) //nolint:gosec // invoked by generate.sh with fixed go run arguments
+	cmd := exec.CommandContext(ctx, writer, append(args, ds)...) //nolint:gosec // invoked by generate.sh with fixed go run arguments
 	cmd.Dir = writerDir
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
-	fail(cmd.Run())
+	if err := cmd.Run(); err != nil {
+		return errors.Wrap(err, "running the fixture writer")
+	}
 
 	pg, err := sql.Open("pgx", ds)
-	fail(err)
+	if err != nil {
+		return err
+	}
 	defer func() { _ = pg.Close() }()
-
 	dump, err := migratetest.DumpPostgres(ctx, pg)
-	fail(err)
+	if err != nil {
+		return errors.Wrap(err, "dumping Postgres")
+	}
 	raw, err := json.MarshalIndent(dump, "", "  ")
-	fail(err)
-	fail(os.WriteFile(filepath.Join(out, "fsc.postgres.json"), append(raw, '\n'), 0o644)) //nolint:gosec // fixture file committed to git
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(out, "fsc.postgres.json"), append(raw, '\n'), 0o644) //nolint:gosec // fixture file committed to git
 }
 
 func fail(err error) {

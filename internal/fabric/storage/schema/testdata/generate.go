@@ -7,7 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 */
 
 // generate writes the storage fixtures of one FSC release: it opens every FSC
-// store type through that release's drivers, writes the rows in write into the
+// store type through that release's drivers, writes the rows of write into the
 // SQLite file in <output dir> and the Postgres database at <postgres dsn>.
 // generate.sh runs it under dump.go, which starts Postgres and dumps it; see
 // README.md.

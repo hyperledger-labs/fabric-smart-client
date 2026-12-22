@@ -4,7 +4,8 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-// Package migratetest checks in tests that released schema steps stay unchanged.
+// Package migratetest checks in tests that released schema steps stay unchanged,
+// and reopens the database fixtures of past releases.
 //
 // A golden file holds one line per step, "<version> <hash> <name>", where hash is
 // migrate.Step.Hash. CheckSteps fails when a line of the file differs from the
@@ -13,10 +14,11 @@ SPDX-License-Identifier: Apache-2.0
 // fails and asks to append them by running the test with FSC_UPDATE_STEPS=1,
 // which never rewrites an existing line.
 //
-// The fixture helpers ReadFixture, FixtureVersions, DumpPostgres and RestorePostgres
-// let a store keep and reopen the databases of its past releases, as FSC's fixture
-// tests do. The Postgres dump records tables, constraints, indexes, the functions and
-// triggers the tables' triggers run, and the rows, in the JSON format of FSC's fixtures.
+// The fixture helpers ReadFixture, FixtureVersions, DumpPostgres and
+// RestorePostgres let a store keep and reopen the databases of its past
+// releases, as FSC's fixture tests do. The Postgres dump records tables,
+// constraints, indexes, the tables' triggers and the functions they call, and
+// the rows, in the JSON format of FSC's fixtures.
 package migratetest
 
 import (

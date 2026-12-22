@@ -56,7 +56,7 @@ func TestFixtureVersionsFromTestdata(t *testing.T) {
 const fixtureDirEnv = "FSC_FIXTURE_DIR"
 
 // fixtureDirs returns the fixture directories the fixture tests open, keyed by
-// subtest name: testdata/<version> for each of fixtureVersions, and the
+// subtest name: testdata/<version> for each of migratetest.FixtureVersions, and the
 // directory in fixtureDirEnv if set.
 func fixtureDirs(t *testing.T) map[string]string {
 	t.Helper()

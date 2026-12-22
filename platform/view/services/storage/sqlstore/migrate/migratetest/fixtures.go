@@ -12,10 +12,11 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -29,8 +30,8 @@ var releaseDirRe = regexp.MustCompile(`^v\d+\.\d+\.\d+$`)
 type Dump map[string]*Table
 
 // Table is the layout and the rows of one table. Values in Rows are hex encoded;
-// a nil value is SQL NULL. Functions and Triggers are the functions and triggers
-// on the table, and are left out of the JSON when there are none.
+// a nil value is SQL NULL. Triggers are the table's triggers and Functions the
+// functions they call; both are left out of the JSON when there are none.
 type Table struct {
 	Columns     []Column    `json:"columns"`
 	Constraints []string    `json:"constraints"`
@@ -40,7 +41,8 @@ type Table struct {
 	Rows        [][]*string `json:"rows"`
 }
 
-// Column is one column of a Table.
+// Column is one column of a Table. An identity column is recorded without its
+// identity, as a plain column.
 type Column struct {
 	Name    string  `json:"name"`
 	Type    string  `json:"type"`
@@ -49,14 +51,14 @@ type Column struct {
 }
 
 // DumpPostgres returns the layout and the rows of every table of the public schema
-// of db, with the functions and triggers each table's triggers run.
+// of db, with each table's triggers and the functions they call.
 func DumpPostgres(ctx context.Context, db *sql.DB) (Dump, error) {
 	tables, err := queryColumns(ctx, db)
 	if err != nil {
 		return nil, err
 	}
 	for name, t := range tables {
-		if t.Constraints, err = queryStrings(ctx, db, "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = $1::regclass ORDER BY contype, conname", name); err != nil {
+		if t.Constraints, err = queryStrings(ctx, db, "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = $1::regclass AND contype <> 't' ORDER BY contype, conname", name); err != nil {
 			return nil, err
 		}
 		if t.Indexes, err = queryStrings(ctx, db, "SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = $1 AND indexname NOT IN (SELECT conname FROM pg_constraint) ORDER BY indexname", name); err != nil {
@@ -121,7 +123,7 @@ func queryTableRows(ctx context.Context, db *sql.DB, name string, sel []string) 
 	for i := range sel {
 		order[i] = strconv.Itoa(i + 1)
 	}
-	rows, err := db.QueryContext(ctx, "SELECT "+strings.Join(sel, ", ")+" FROM "+name+" ORDER BY "+strings.Join(order, ", ")) //nolint:gosec // generator, fixed table names
+	rows, err := db.QueryContext(ctx, "SELECT "+strings.Join(sel, ", ")+" FROM "+name+" ORDER BY "+strings.Join(order, ", ")) //nolint:gosec // table and column names come from the catalog
 	if err != nil {
 		return nil, err
 	}
@@ -159,16 +161,14 @@ func queryStrings(ctx context.Context, db *sql.DB, q, arg string) ([]string, err
 }
 
 // RestorePostgres creates the tables of dump in db with their columns, constraints
-// and indexes, inserts their rows, and then creates the functions and triggers, so
-// that no trigger runs on the restored rows. db must be empty of those tables.
+// and indexes, and inserts their rows. It adds the foreign keys after all rows, so
+// the order of the tables does not matter, and then creates the functions and
+// triggers, so that no trigger runs on the restored rows. db must be empty of those
+// tables.
 func RestorePostgres(tb testing.TB, db *sql.DB, dump Dump) {
 	tb.Helper()
 	ctx := tb.Context()
-	names := make([]string, 0, len(dump))
-	for name := range dump {
-		names = append(names, name)
-	}
-	sort.Strings(names)
+	names := slices.Sorted(maps.Keys(dump))
 	exec := func(q string, args ...any) {
 		tb.Helper()
 		if _, err := db.ExecContext(ctx, q, args...); err != nil { //nolint:gosec // q is built from the checked dump
@@ -191,7 +191,11 @@ func RestorePostgres(tb testing.TB, db *sql.DB, dump Dump) {
 			}
 			defs = append(defs, def)
 		}
-		defs = append(defs, table.Constraints...)
+		for _, con := range table.Constraints {
+			if !strings.HasPrefix(con, "FOREIGN KEY") {
+				defs = append(defs, con)
+			}
+		}
 		exec("CREATE TABLE " + name + " (" + strings.Join(defs, ", ") + ")")
 		for _, idx := range table.Indexes {
 			exec(idx)
@@ -216,6 +220,14 @@ func RestorePostgres(tb testing.TB, db *sql.DB, dump Dump) {
 				}
 			}
 			exec("INSERT INTO "+name+" ("+strings.Join(cols, ", ")+") VALUES ("+strings.Join(vals, ", ")+")", args...) //nolint:gosec // names come from the checked dump
+		}
+	}
+	// A foreign key may point to a table restored later, so they come after all rows.
+	for _, name := range names {
+		for _, con := range dump[name].Constraints {
+			if strings.HasPrefix(con, "FOREIGN KEY") {
+				exec("ALTER TABLE " + name + " ADD " + con)
+			}
 		}
 	}
 	// SERIAL columns keep counting after the restored rows. The sequence is named by
@@ -285,12 +297,16 @@ func ReadFixture(tb testing.TB, dir, file string) []byte {
 	}
 	defer func() { _ = sums.Close() }()
 	want := map[string]string{}
-	for s := bufio.NewScanner(sums); s.Scan(); {
+	s := bufio.NewScanner(sums)
+	for s.Scan() {
 		sum, name, ok := strings.Cut(s.Text(), "  ")
 		if !ok {
 			tb.Fatalf("malformed SHA256SUMS line [%s]", s.Text())
 		}
 		want[name] = sum
+	}
+	if err := s.Err(); err != nil {
+		tb.Fatalf("reading SHA256SUMS in [%s]: %v", dir, err)
 	}
 	raw, err := os.ReadFile(filepath.Join(dir, file))
 	if err != nil {

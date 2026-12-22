@@ -25,10 +25,11 @@ func openDB(t *testing.T, dsn string) *sql.DB {
 }
 
 // TestPostgresDumpRestoreRoundTrip dumps a database with a serial key, a constraint, an
-// index, and a trigger that writes to another table, restores the dump into an empty
-// database, and checks that the restored database dumps to the same content. It also checks
-// that the trigger did not run on the restored rows, and that the serial key carries on after
-// the restored rows.
+// index, a foreign key to a table that sorts after its own, a trigger that writes to
+// another table, and a constraint trigger, restores the dump into an empty database, and checks that the restored
+// database dumps to the same content. It also checks that the trigger did not run on the
+// restored rows, and that a serial key carries on after the restored rows, or starts at 1
+// in an empty table.
 func TestPostgresDumpRestoreRoundTrip(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -43,7 +44,10 @@ func TestPostgresDumpRestoreRoundTrip(t *testing.T) {
 			CONSTRAINT items_name_unique UNIQUE (name)
 		);
 		CREATE INDEX items_body_idx ON items (body);
-		CREATE TABLE audit (ref INT NOT NULL, note TEXT);
+		CREATE TABLE audit (ref INT NOT NULL REFERENCES items (id), note TEXT);
+		CREATE TABLE empty (id SERIAL PRIMARY KEY);
+		CREATE FUNCTION noop() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$;
+		CREATE CONSTRAINT TRIGGER empty_check AFTER INSERT ON empty DEFERRABLE FOR EACH ROW EXECUTE FUNCTION noop();
 		CREATE FUNCTION log_item() RETURNS trigger LANGUAGE plpgsql AS $$
 		BEGIN
 			INSERT INTO audit (ref, note) VALUES (NEW.id, 'inserted ' || NEW.name);
@@ -61,6 +65,7 @@ func TestPostgresDumpRestoreRoundTrip(t *testing.T) {
 	require.Len(t, dump["items"].Triggers, 1)
 	require.Empty(t, dump["audit"].Functions)
 	require.Empty(t, dump["audit"].Triggers)
+	require.Len(t, dump["empty"].Triggers, 1, "a constraint trigger is a trigger, not a constraint")
 
 	dst := openDB(t, postgrestest.NewTestDB(t))
 	RestorePostgres(t, dst, dump)
@@ -80,4 +85,7 @@ func TestPostgresDumpRestoreRoundTrip(t *testing.T) {
 	require.Equal(t, 3, id, "the serial key must carry on after the restored rows")
 	require.NoError(t, dst.QueryRowContext(ctx, "SELECT count(*) FROM audit").Scan(&audit))
 	require.Equal(t, 3, audit, "the restored trigger must run on new rows")
+
+	require.NoError(t, dst.QueryRowContext(ctx, "INSERT INTO empty DEFAULT VALUES RETURNING id").Scan(&id))
+	require.Equal(t, 1, id, "the serial key of an empty table must start at 1")
 }
