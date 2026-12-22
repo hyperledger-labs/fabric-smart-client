@@ -262,7 +262,7 @@ peer or user, so keep HSM identities in an ECDSA organization.
 
 Fabric peers reject ML-DSA identities. On Chaguar, `integration/chaguar/iou`
 has a variant whose organizations use `mldsa65`; see
-[Signature schemes and post-quantum cryptography](../../cryptography.md) for
+[Signatures, hashes and post-quantum cryptography](../../cryptography.md) for
 what the network accepts.
 
 ### Choosing an Idemix scheme

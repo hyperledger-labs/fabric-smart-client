@@ -558,6 +558,9 @@ func (t *Transaction) persistFieldMappings(ctx context.Context) error {
 			logger.Warnf("no write value for field-mapping [%s:%s]; skipping persist", ns, key)
 			continue
 		}
+		// rwSetWrapper.GetStateMetadata in internal/chaguar/vault/vault.go looks
+		// the mapping up by the same SHA-256. The digest keys stored rows, so
+		// changing the hash orphans them unless a migration rewrites them.
 		digest := sha256.Sum256(writeVal)
 		if err := t.channel.MetadataService().PutFieldMapping(
 			ctx, ns, key, digest[:], driver.TransientMap{tkey: blob}); err != nil {

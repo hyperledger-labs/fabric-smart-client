@@ -177,7 +177,7 @@ func (cc *ChannelConfig) validateHashingAlgorithm() error {
 	computeSHA256 := func(data []byte) (hash []byte) {
 		hash, err := factory.GetDefault().Hash(data, &bccsp.SHA256Opts{})
 		if err != nil {
-			panic(errors.Errorf("failed computing SHA3_256 on [% x]", data))
+			panic(errors.Errorf("failed computing SHA256 on [% x]", data))
 		}
 		return hash
 	}
@@ -185,7 +185,7 @@ func (cc *ChannelConfig) validateHashingAlgorithm() error {
 	computeSHA3256 := func(data []byte) (hash []byte) {
 		hash, err := factory.GetDefault().Hash(data, &bccsp.SHA3_256Opts{})
 		if err != nil {
-			panic(errors.Errorf("Failed computing SHA3_256 on [% x]", data))
+			panic(errors.Errorf("failed computing SHA3_256 on [% x]", data))
 		}
 		return hash
 	}

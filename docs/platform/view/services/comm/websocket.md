@@ -27,7 +27,7 @@ the overhead of opening multiple connections between nodes.
   `x509.MarshalPKIXPublicKey` of the certificate's public key, so an
   ECDSA or an ML-DSA `fsc.identity` keypair both work as the mTLS identity.
   See
-  [Signature schemes and post-quantum cryptography](../../../../cryptography.md).
+  [Signatures, hashes and post-quantum cryptography](../../../../cryptography.md).
 - **Dynamic Port Assignment**: The transport supports starting on a dynamic port
   (by setting the port to `0` in `listenAddress`). The actual assigned port is
   automatically retrieved and used for service discovery. The host accepts

@@ -9,7 +9,6 @@ package endorser
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"slices"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
@@ -89,15 +88,6 @@ func (t *Transaction) Results(ctx context.Context) ([]byte, error) {
 	}
 	defer rwset.Done()
 	return rwset.Bytes()
-}
-
-func (t *Transaction) Hash() ([]byte, error) {
-	raw, err := t.Bytes()
-	if err != nil {
-		return nil, err
-	}
-	h := sha256.Sum256(raw)
-	return h[:], nil
 }
 
 func (t *Transaction) SetFromBytes(raw []byte) error {

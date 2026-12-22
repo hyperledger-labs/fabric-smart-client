@@ -81,11 +81,6 @@ func TestTransaction(t *testing.T) {
 	res, _ := et.Results(t.Context())
 	require.Equal(t, []byte("results"), res)
 
-	// Hash uses Bytes()
-	fakeTx.BytesReturns([]byte("bytes"), nil)
-	h, _ := et.Hash()
-	require.NotNil(t, h)
-
 	// Test Bytes
 	fakeTx.BytesReturns([]byte("bytes"), nil)
 	b, _ := et.Bytes()
@@ -159,12 +154,6 @@ func TestTransaction(t *testing.T) {
 	_, err = et.Results(t.Context())
 	require.Error(t, err)
 	fakeTx.GetRWSetReturns(fakeRWS, nil)
-
-	// Test Hash error
-	fakeTx.BytesReturns(nil, fmt.Errorf("err"))
-	_, err = et.Hash()
-	require.Error(t, err)
-	fakeTx.BytesReturns([]byte("bytes"), nil)
 
 	// Test Transient
 	fakeTx.TransientReturns(driver.TransientMap{"k": []byte("v")})
