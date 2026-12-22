@@ -143,11 +143,13 @@ The SQL drivers build every store with a `PersistenceConstructor` of
 type PersistenceConstructor[V DBObject] func(dbs *RWDB, table TableName) (V, error)
 ```
 
-`table` is bound to the persistence's `tablePrefix` and `tableNameParams`. A
-store asks it for the name of each of its tables by suffix: `table("kvs")`
-returns `fsc_kvs`, or `<prefix>_<params>_kvs` with a prefix and params. The
-view stores use the suffixes `kvs`, `bind`, `sign` and `aud`; the Fabric
-stores `etx`, `meta`, `env`, and `vstate` and `vstatus` for the vault.
+`table` is bound to the persistence's `tablePrefix` and to the table name
+parameters the caller passes for the store, such as the `Scope` of a view
+store; no configuration key sets them. A store asks it for the name of each of
+its tables by suffix: `table("kvs")` returns `fsc_kvs`, or
+`<prefix>_<params>_kvs` with a prefix and params. The view stores use the
+suffixes `kvs`, `bind`, `sign` and `aud`; the Fabric stores `etx`, `meta`,
+`env`, and `vstate` and `vstatus` for the vault.
 
 > [!NOTE]
 > Although these methods have different names and return different stores, they

@@ -143,6 +143,17 @@ func newGenericStore[V sqlstore.DBObject](wrap func(*schemaStore) V) sqlstore.Pe
 	}
 }
 
+// TestNewPersistencePassesParams checks that the params passed to NewPersistence
+// name the store's tables.
+func TestNewPersistencePassesParams(t *testing.T) {
+	t.Parallel()
+
+	cp := NewConfigReader(storagetest.Persistences(Config{DataSource: tempDataSource(t, "params")}))
+	p, err := NewPersistence(t.Context(), cp, NewDBProvider(), "", newGenericStore(func(s *schemaStore) sqlstore.DBObject { return s }), "p1", "p2")
+	require.NoError(t, err)
+	assert.Equal(t, "fsc_p1__p2_kvs", p.(*schemaStore).table)
+}
+
 // TestNewPersistenceSchema checks how NewPersistence prepares a
 // store's schema: a plain DBObject gets CreateSchema, a migrate.Versioned store
 // gets its steps and a row in the versions table, and SkipCreateTable runs

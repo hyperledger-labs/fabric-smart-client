@@ -37,18 +37,16 @@ type Config struct {
 	// SkipCreateTable makes opening a store run no schema step; a store with steps
 	// pending then fails to open with [migrate.ErrPending].
 	SkipCreateTable bool
-	// TableNameParams are the naming parameters of the store's tables. They are not read
-	// from the configuration: [ConfigReader.GetOpts] sets them to its params.
-	TableNameParams []string
 	// QueryTimeout bounds each statement, and each write transaction as a whole;
 	// zero adds no deadline.
 	QueryTimeout time.Duration
 }
 
 // Opts returns the connection options that a [sqlstore.DBProvider] and
-// [NewPersistenceWithOpts] take. c must have MaxIdleConns and MaxIdleTime set,
-// as [ConfigReader.GetOpts] leaves it; otherwise Opts panics.
-func (c *Config) Opts() Opts {
+// [NewPersistenceWithOpts] take, with the store's tables named after params. c
+// must have MaxIdleConns and MaxIdleTime set, as [ConfigReader.GetOpts] leaves
+// it; otherwise Opts panics.
+func (c *Config) Opts(params ...string) Opts {
 	return Opts{
 		DataSource:      c.DataSource,
 		SkipPragmas:     c.SkipPragmas,
@@ -56,7 +54,7 @@ func (c *Config) Opts() Opts {
 		MaxIdleConns:    *c.MaxIdleConns,
 		MaxIdleTime:     *c.MaxIdleTime,
 		TablePrefix:     c.TablePrefix,
-		TableNameParams: c.TableNameParams,
+		TableNameParams: params,
 	}
 }
 
@@ -81,10 +79,10 @@ func (r *ConfigReader) MigrateOptions() ([]migrate.Option, error) {
 	return isqlstore.MigrateOptions(r.persistences)
 }
 
-// GetOpts returns the configuration of the persistence name, with its tables
-// named after params. It fails if DataSource is empty or QueryTimeout is
-// invalid, and sets unset MaxIdleConns and MaxIdleTime to the pool defaults.
-func (r *ConfigReader) GetOpts(name driver.PersistenceName, params ...string) (*Config, error) {
+// GetOpts returns the configuration of the persistence name. It fails if
+// DataSource is empty or QueryTimeout is invalid, and sets unset MaxIdleConns and
+// MaxIdleTime to the pool defaults.
+func (r *ConfigReader) GetOpts(name driver.PersistenceName) (*Config, error) {
 	o := &Config{}
 	if err := r.persistences.UnmarshalDriverOpts(name, o); err != nil {
 		return nil, err
@@ -101,6 +99,5 @@ func (r *ConfigReader) GetOpts(name driver.PersistenceName, params ...string) (*
 	if o.MaxIdleTime == nil {
 		o.MaxIdleTime = new(sqlstore.DefaultMaxIdleTime)
 	}
-	o.TableNameParams = params
 	return o, nil
 }

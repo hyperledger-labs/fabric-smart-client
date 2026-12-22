@@ -94,3 +94,14 @@ func TestConfigOpts_CarriesStartupConnectTimeout(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 2*time.Second, o.Opts().StartupConnectTimeout)
 }
+
+// TestConfigOpts_TableNameParams checks that Opts names the tables after its params.
+func TestConfigOpts_TableNameParams(t *testing.T) {
+	t.Parallel()
+	cp := NewConfigReader(storagetest.Persistences(Config{DataSource: "host=h dbname=db"}))
+
+	o, err := cp.GetOpts("")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"a", "b"}, o.Opts("a", "b").TableNameParams)
+	assert.Nil(t, o.Opts().TableNameParams)
+}

@@ -70,19 +70,21 @@ func (d *Driver) NewAuditInfo(ctx context.Context, spec driver.StoreSpec) (drive
 	return NewPersistence(ctx, d.cp, d.dbProvider, spec.Persistence, idpostgres.NewAuditInfoStore, spec.Scope...)
 }
 
-// NewPersistence constructs a V backed by the postgres persistence configured under name and
-// params under ctx: it resolves the connection options and the table name, opens the database, and invokes
-// constructor to build the store, preparing its schema with migrate.CreateSchema. With skipCreateTable it runs no
-// schema step and fails with migrate.ErrPending if the store has steps pending.
+// NewPersistence constructs, under ctx, a V backed by the postgres persistence
+// configured under name, with its tables named after params: it resolves the
+// connection options and the table name, opens the database, and invokes
+// constructor to build the store, preparing its schema with
+// migrate.CreateSchema. With skipCreateTable it runs no schema step and fails
+// with migrate.ErrPending if the store has steps pending.
 func NewPersistence[V sqlstore.DBObject](ctx context.Context, cfg *ConfigReader, dbProvider sqlstore.DBProvider[Opts], name driver.PersistenceName, constructor sqlstore.PersistenceConstructor[V], params ...string) (V, error) {
 	var zero V
 
-	o, err := cfg.GetOpts(name, params...)
+	o, err := cfg.GetOpts(name)
 	if err != nil {
 		return zero, err
 	}
 
-	opts := o.Opts()
+	opts := o.Opts(params...)
 	table, err := sqlstore.NewTableName(opts.TablePrefix, opts.TableNameParams...)
 	if err != nil {
 		return zero, err

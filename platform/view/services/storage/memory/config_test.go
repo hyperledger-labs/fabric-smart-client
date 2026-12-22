@@ -45,32 +45,17 @@ func TestOpts(t *testing.T) {
 func TestConfig(t *testing.T) {
 	t.Parallel()
 
-	cases := []struct {
-		name   string
-		params []string
-	}{
-		{name: "no parameters", params: nil},
-		{name: "with parameters", params: []string{"param1", "param2"}},
-	}
+	cfg := Config()
 
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-
-			cfg := Config(tc.params...)
-
-			require.Equal(t, "file::memory:?cache=shared", cfg.DataSource)
-			require.False(t, cfg.SkipPragmas)
-			require.Equal(t, 10, cfg.MaxOpenConns)
-			require.NotNil(t, cfg.MaxIdleConns)
-			require.Equal(t, sqlstore.DefaultMaxIdleConns, *cfg.MaxIdleConns)
-			require.NotNil(t, cfg.MaxIdleTime)
-			require.Equal(t, sqlstore.DefaultMaxIdleTime, *cfg.MaxIdleTime)
-			require.False(t, cfg.SkipCreateTable)
-			require.Empty(t, cfg.TablePrefix)
-			require.Equal(t, tc.params, cfg.TableNameParams)
-		})
-	}
+	require.Equal(t, "file::memory:?cache=shared", cfg.DataSource)
+	require.False(t, cfg.SkipPragmas)
+	require.Equal(t, 10, cfg.MaxOpenConns)
+	require.NotNil(t, cfg.MaxIdleConns)
+	require.Equal(t, sqlstore.DefaultMaxIdleConns, *cfg.MaxIdleConns)
+	require.NotNil(t, cfg.MaxIdleTime)
+	require.Equal(t, sqlstore.DefaultMaxIdleTime, *cfg.MaxIdleTime)
+	require.False(t, cfg.SkipCreateTable)
+	require.Empty(t, cfg.TablePrefix)
 }
 
 func TestConfig_PointerIndependence(t *testing.T) {

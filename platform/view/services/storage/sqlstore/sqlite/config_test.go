@@ -23,21 +23,19 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
 )
 
-// TestGetOptsAppliesDefaults checks unset idle settings are defaulted and the table-name
-// params and tracing config are filled in.
+// TestGetOptsAppliesDefaults checks unset idle settings are defaulted.
 func TestGetOptsAppliesDefaults(t *testing.T) {
 	t.Parallel()
 
 	cp := NewConfigReader(storagetest.Persistences(Config{DataSource: "file:test"}))
 
-	o, err := cp.GetOpts("", "p1", "p2")
+	o, err := cp.GetOpts("")
 	require.NoError(t, err)
 
 	require.NotNil(t, o.MaxIdleConns)
 	assert.Equal(t, sqlstore.DefaultMaxIdleConns, *o.MaxIdleConns)
 	require.NotNil(t, o.MaxIdleTime)
 	assert.Equal(t, sqlstore.DefaultMaxIdleTime, *o.MaxIdleTime)
-	assert.Equal(t, []string{"p1", "p2"}, o.TableNameParams)
 }
 
 // TestGetOptsKeepsExplicitIdleSettings checks configured idle settings are not overwritten.
@@ -132,19 +130,19 @@ func TestGetOptsQueryTimeout(t *testing.T) {
 	}
 }
 
-// TestConfigOpts checks that Opts copies every pool option of the Config.
+// TestConfigOpts checks that Opts copies every pool option of the Config and
+// names the tables after its params.
 func TestConfigOpts(t *testing.T) {
 	t.Parallel()
 
 	idleConns, idleTime := 3, 7*time.Second
 	c := &Config{
-		DataSource:      "file:test.db",
-		SkipPragmas:     true,
-		MaxOpenConns:    5,
-		MaxIdleConns:    &idleConns,
-		MaxIdleTime:     &idleTime,
-		TablePrefix:     "fsc",
-		TableNameParams: []string{"a", "b"},
+		DataSource:   "file:test.db",
+		SkipPragmas:  true,
+		MaxOpenConns: 5,
+		MaxIdleConns: &idleConns,
+		MaxIdleTime:  &idleTime,
+		TablePrefix:  "fsc",
 	}
 	require.Equal(t, Opts{
 		DataSource:      "file:test.db",
@@ -154,5 +152,5 @@ func TestConfigOpts(t *testing.T) {
 		MaxIdleTime:     7 * time.Second,
 		TablePrefix:     "fsc",
 		TableNameParams: []string{"a", "b"},
-	}, c.Opts())
+	}, c.Opts("a", "b"))
 }
