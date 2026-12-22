@@ -36,8 +36,10 @@ still be different (e.g. different table prefix).
   (on Postgres, by `dataSource` and `tls` block), so such persistences share one
   pool, and the pool settings (`maxOpenConns`, `maxIdleConns`, `maxIdleTime`,
   and `skipPragmas` on SQLite or `startupConnectTimeout` on Postgres) of the
-  first store opened on it apply to all of them. `tablePrefix`,
-  `skipCreateTable` and `queryTimeout` stay per persistence.
+  first store opened on it apply to all of them. On SQLite the pool is a read
+  pool and a write pool of one connection, and `maxOpenConns`, `maxIdleConns`
+  and `maxIdleTime` apply to the read pool. `tablePrefix`, `skipCreateTable`
+  and `queryTimeout` stay per persistence.
 
 We can have one or more persistences in a project, as well as one optional
 fallback persistence (`default`).

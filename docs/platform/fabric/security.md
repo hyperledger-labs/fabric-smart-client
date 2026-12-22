@@ -187,7 +187,33 @@ failure it replies with an error and binds nothing, so the initiator gets
 error wrapping `state.ErrRecipientProof`, is counted as `recipient_proof` (see
 [Security metrics](../view/services/monitoring_metrics.md#security)), and binds
 nothing. A verified identity is bound with `endpoint.Service.BindProven` to the
-counterparty's node identity.
+counterparty's node identity. Each side also binds its own recipient identity to
+its own node with `Bind`, which needs no proof. The responder binds after its
+reply, before the initiator has checked the responder's proof, so a responder
+whose proof the initiator refuses still holds its bindings.
+
+The diagram shows the exchange views. `RequestRecipientIdentity` is the one-way
+form: its request carries no identity and no proof, the responder replies with
+its identity and a proof under the `request-reply` tag, and only the initiator
+verifies and calls `BindProven`.
+
+```mermaid
+sequenceDiagram
+    accTitle: Recipient identity exchange
+    accDescr: The initiator sends its recipient identity X with a proof under the exchange-request tag. The responder verifies the proof; on failure it sends an error and binds nothing. Otherwise it sends its recipient identity Y with a proof under the exchange-reply tag, binds Y to its own node with Bind and X to the caller's node identity with BindProven. The initiator verifies the responder's proof, binds Y to the responder's node identity with BindProven and X to its own node with Bind.
+    participant I as Initiator node
+    participant R as Responder node
+    I->>R: X, proof (exchange-request)
+    R->>R: verify proof of X
+    alt proof refused
+        R-->>I: error, nothing bound
+    else proof verified
+        R->>I: Y, proof (exchange-reply)
+        R->>R: Bind(own node, Y), BindProven(caller node, X)
+        I->>I: verify proof of Y
+        I->>I: BindProven(responder node, Y), Bind(own node, X)
+    end
+```
 
 An idemix signature over this payload can be verified by anyone who holds the
 issuer's public material, not only by `verifierNode`. Whoever sees the proof can

@@ -153,6 +153,28 @@ signature counts for it, so the store and `endpoint.Service`
   long term has no row yet. Binds never remove such a row; an operator does, as
   described below.
 
+For one ephemeral, `Bind` and `BindProven` decide as follows; the two differ
+only where an edge or an outcome names them.
+
+```mermaid
+flowchart TD
+    accTitle: How Bind and BindProven decide for one ephemeral identity
+    accDescr: An ephemeral equal to longTerm is not bound. The identity of a resolver, or an ephemeral with a self-row in the binding store, is refused and counted as binding_refused. An identity the resolver index holds for longTerm's own resolver is not bound; one it holds for another resolver is a conflict, counted as binding_conflict. On a refusal or a conflict Bind returns nil and BindProven an error wrapping ErrBindingRefused. Otherwise, if the ephemeral is already bound to another party, Bind keeps the existing row and counts binding_conflict, while BindProven replaces the row and logs a warning. An ephemeral with no binding gets a new row.
+    A{"ephemeral is longTerm?"}
+    A -- yes --> N["not bound"]
+    A -- no --> B{"ephemeral is the identity<br/>of a resolver?"}
+    B -- yes --> R["refused, binding_refused<br/>Bind: nil<br/>BindProven: ErrBindingRefused"]
+    B -- no --> C{"resolver index<br/>holds it?"}
+    C -- "for longTerm's resolver" --> N
+    C -- "for another resolver" --> X["conflict, binding_conflict<br/>Bind: nil<br/>BindProven: ErrBindingRefused"]
+    C -- no --> D{"ephemeral has a self-row<br/>in the binding store?"}
+    D -- yes --> R
+    D -- no --> E{"bound to another party?"}
+    E -- "yes, Bind" --> K["row kept, binding_conflict"]
+    E -- "yes, BindProven" --> P["row replaced, warning logged"]
+    E -- no --> W["row written"]
+```
+
 A planted row is one whose `ephemeral_hash` is the hash
 (`base64(sha256(identity bytes))`) of an identity that is itself the
 `long_term_id` of some row, while the row binds it to a different long-term
