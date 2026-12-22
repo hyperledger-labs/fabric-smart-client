@@ -30,8 +30,10 @@ import (
 // case-insensitively. The view module calls only the New of the type that fsc.p2p.type
 // names.
 type HostProvider struct {
+	// Type is the fsc.p2p.type value whose host this provider builds.
 	Type string
-	New  func(deps HostDeps) (commdriver.HostFactory, error)
+	// New builds the host factory from deps.
+	New func(deps HostDeps) (commdriver.HostFactory, error)
 }
 
 // HostDeps are the node services a HostProvider builds its host factory from. The view
@@ -40,10 +42,14 @@ type HostProvider struct {
 // view module has added to Endpoint the public key extractor of PEM-encoded x509
 // certificates, so a host for x509 identities needs to add no extractor of its own.
 type HostDeps struct {
-	Config   driver.ConfigService
+	// Config is the node's configuration.
+	Config driver.ConfigService
+	// Endpoint is the node's endpoint service.
 	Endpoint *endpoint.Service
-	Metrics  metrics.Provider
-	Tracing  tracing.Provider
+	// Metrics is the node's metrics provider.
+	Metrics metrics.Provider
+	// Tracing is the node's tracing provider.
+	Tracing tracing.Provider
 	// IdentityKey is the private key of the node's default identity when the KMS driver
 	// keeps it out of fsc.identity.key.file, such as in an HSM; nil when the key is in that
 	// file. A host that presents the identity certificate signs with IdentityKey when it is
@@ -57,6 +63,7 @@ type HostDeps struct {
 // fsc.p2p.type names, and so does an fsc.p2p.type no entry has.
 type HostProviderEntry struct {
 	dig.Out
+	// Provider is the host provider to add to the group.
 	Provider HostProvider `group:"fsc-host-providers"`
 }
 

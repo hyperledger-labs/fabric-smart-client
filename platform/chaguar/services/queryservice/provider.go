@@ -23,8 +23,11 @@ import (
 // ConfigTransactionInfo is a config transaction and the version the committer recorded it
 // under.
 type ConfigTransactionInfo struct {
+	// Envelope is the envelope of the config transaction.
 	Envelope *cb.Envelope
-	Version  uint64
+	// Version is the version the committer recorded the config transaction under. It is not
+	// checked against Envelope.
+	Version uint64
 }
 
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o ../../../../internal/chaguar/mock/query_service.go -fake-name QueryService . QueryService

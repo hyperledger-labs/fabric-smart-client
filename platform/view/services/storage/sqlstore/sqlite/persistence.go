@@ -67,12 +67,24 @@ func key(o Opts) string { return o.DataSource }
 // MaxOpenConns, MaxIdleConns and MaxIdleTime apply to the read pool; the write pool has one
 // connection.
 type Opts struct {
-	DataSource      string
-	SkipPragmas     bool
-	MaxOpenConns    int
-	MaxIdleConns    int
-	MaxIdleTime     time.Duration
-	TablePrefix     string
+	// DataSource is the SQLite database file, as a path or a file: URI; its folder is
+	// created if missing. Opts with the same DataSource share one pool.
+	DataSource string
+	// SkipPragmas leaves out the default pragmas, so that only the pragmas in DataSource apply.
+	SkipPragmas bool
+	// MaxOpenConns is the maximum number of open read connections; zero or negative means no
+	// limit.
+	MaxOpenConns int
+	// MaxIdleConns is the maximum number of idle read connections; zero or negative keeps none.
+	MaxIdleConns int
+	// MaxIdleTime is how long a read connection may stay idle before it is closed; zero or
+	// negative closes none for being idle.
+	MaxIdleTime time.Duration
+	// TablePrefix is the prefix of the table names; empty means "fsc". See
+	// [sqlstore.NewTableName].
+	TablePrefix string
+	// TableNameParams are the naming parameters of the table names. See
+	// [sqlstore.NewTableName].
 	TableNameParams []string
 }
 

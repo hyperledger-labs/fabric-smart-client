@@ -18,13 +18,27 @@ import (
 
 // Config is the SQLite persistence configuration read from the persistence opts.
 type Config struct {
-	TablePrefix     string
-	DataSource      string
-	SkipPragmas     bool
-	MaxOpenConns    int
-	MaxIdleConns    *int
-	MaxIdleTime     *time.Duration
+	// TablePrefix is the prefix of the names of the persistence's tables; empty means "fsc".
+	// See [sqlstore.NewTableName].
+	TablePrefix string
+	// DataSource is the SQLite database file, as a path or a file: URI. It is required.
+	DataSource string
+	// SkipPragmas leaves out the default pragmas, so that only the pragmas in DataSource apply.
+	SkipPragmas bool
+	// MaxOpenConns is the maximum number of open connections of the read pool; zero means no
+	// limit.
+	MaxOpenConns int
+	// MaxIdleConns is the maximum number of idle connections of the read pool; nil means
+	// [sqlstore.DefaultMaxIdleConns].
+	MaxIdleConns *int
+	// MaxIdleTime is how long a connection of the read pool may stay idle before it is
+	// closed; nil means [sqlstore.DefaultMaxIdleTime].
+	MaxIdleTime *time.Duration
+	// SkipCreateTable makes opening a store run no schema step; a store with steps
+	// pending then fails to open with [migrate.ErrPending].
 	SkipCreateTable bool
+	// TableNameParams are the naming parameters of the store's tables. They are not read
+	// from the configuration: [ConfigReader.GetOpts] sets them to its params.
 	TableNameParams []string
 	// QueryTimeout bounds each statement, and each write transaction as a whole;
 	// zero adds no deadline.

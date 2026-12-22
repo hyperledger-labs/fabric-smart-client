@@ -47,32 +47,64 @@ var defaultTLSCipherSuites = []uint16{
 
 // ServerKeepAliveEnforcementPolicyConfig describes the server keep alive enforcement policy.
 type ServerKeepAliveEnforcementPolicyConfig struct {
-	MinTime             time.Duration `yaml:"min-time"`
-	PermitWithoutStream bool          `yaml:"permit-without-stream"`
+	// MinTime is the shortest interval between client pings the server accepts; it closes a
+	// connection whose client pings more often. Zero means gRPC's default of 5 minutes.
+	MinTime time.Duration `yaml:"min-time"`
+	// PermitWithoutStream lets clients ping while the connection has no active stream; when
+	// false, the server treats such a ping as a violation of the policy.
+	PermitWithoutStream bool `yaml:"permit-without-stream"`
 }
 
 // ServerKeepAliveConfig describes the server keep alive parameters.
 type ServerKeepAliveConfig struct {
-	MaxConnectionIdle     time.Duration                           `yaml:"max-connection-idle"`
-	MaxConnectionAge      time.Duration                           `yaml:"max-connection-age"`
-	MaxConnectionAgeGrace time.Duration                           `yaml:"max-connection-age-grace"`
-	Time                  time.Duration                           `yaml:"time"`
-	Timeout               time.Duration                           `yaml:"timeout"`
-	EnforcementPolicy     *ServerKeepAliveEnforcementPolicyConfig `yaml:"enforcement-policy"`
+	// MaxConnectionIdle is how long a connection may go without an active stream before the
+	// server closes it gracefully. Zero means no limit.
+	MaxConnectionIdle time.Duration `yaml:"max-connection-idle"`
+	// MaxConnectionAge is how long a connection may live before the server closes it
+	// gracefully, varied by up to 10% either way. Zero means no limit.
+	MaxConnectionAge time.Duration `yaml:"max-connection-age"`
+	// MaxConnectionAgeGrace is how long, after MaxConnectionAge, the server lets active
+	// streams finish before it closes the connection forcibly. Zero means no limit.
+	MaxConnectionAgeGrace time.Duration `yaml:"max-connection-age-grace"`
+	// Time is how long the server waits without activity on a connection before it pings the
+	// client. Zero means gRPC's default of 2 hours; values below 1s are raised to 1s.
+	Time time.Duration `yaml:"time"`
+	// Timeout is how long the server waits for a reply to a ping before it closes the
+	// connection. Zero means gRPC's default of 20s.
+	Timeout time.Duration `yaml:"timeout"`
+	// EnforcementPolicy limits how often clients may ping the server. Nil means gRPC's default
+	// policy: clients may ping at most every 5 minutes, and never without an active stream.
+	EnforcementPolicy *ServerKeepAliveEnforcementPolicyConfig `yaml:"enforcement-policy"`
 }
 
 // ClientKeepAliveConfig describes the client keep alive parameters.
 type ClientKeepAliveConfig struct {
-	Time                time.Duration `yaml:"time"`
-	Timeout             time.Duration `yaml:"timeout"`
-	PermitWithoutStream bool          `yaml:"permit-without-stream"`
+	// Time is how long the client waits without activity on a connection before it pings the
+	// server. Values below 10s, zero included, are raised to 10s; to turn keepalive off, set
+	// no [ClientConfig.KeepAliveConfig].
+	Time time.Duration `yaml:"time"`
+	// Timeout is how long the client waits for a reply to a ping before it closes the
+	// connection. Zero means gRPC's default of 20s.
+	Timeout time.Duration `yaml:"timeout"`
+	// PermitWithoutStream lets the client ping even while the connection has no active
+	// stream.
+	PermitWithoutStream bool `yaml:"permit-without-stream"`
 }
 
 // ConnectionConfig contains data required to establish grpc connection to a peer or orderer
 type ConnectionConfig struct {
-	Address           string        `yaml:"address,omitempty"`
+	// Address is the endpoint's address, host:port.
+	Address string `yaml:"address,omitempty"`
+	// ConnectionTimeout is how long a blocking dial of the endpoint may wait for the
+	// connection to become ready; a client with AsyncConnect set ignores it. Zero means
+	// [DefaultConnectionTimeout] when the config is dialled through
+	// [ConnectionConfig.ClientConfig].
 	ConnectionTimeout time.Duration `yaml:"connectionTimeout,omitempty"`
-	Usage             string        `yaml:"usage,omitempty"`
+	// Usage is the function a Fabric peer serves: delivery, discovery, finality or query,
+	// compared case-insensitively. Empty means the peer serves every function that no other
+	// peer names in its Usage; any other value means the peer is never used. Other endpoints
+	// ignore Usage.
+	Usage string `yaml:"usage,omitempty"`
 
 	// MaxRecvMsgSize is the largest message in bytes to accept from this endpoint. Zero
 	// falls back to the package-level MaxRecvMsgSize.

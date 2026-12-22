@@ -332,6 +332,7 @@ func reportCertExpiry(p metrics.Provider, grpcServer, webServer, ownOps any) {
 // included. See docs/platform/view/services/view-service.md, "Remote View API Access Control".
 type PolicyCheckerEntry struct {
 	dig.Out
+	// Checker is the policy checker to add to the group; it must not be nil.
 	Checker viewservice.PolicyChecker `group:"fsc-view-policy-checkers"`
 }
 
@@ -347,6 +348,7 @@ type PolicyCheckerEntry struct {
 // ignore the group.
 type ReadinessGateEntry struct {
 	dig.Out
+	// Gate is the readiness gate to add to the group; a nil Gate is skipped.
 	Gate web.ReadinessGate `group:"fsc-readiness-gates"`
 }
 

@@ -54,8 +54,9 @@ func (e *Envelope) String() string {
 // Chaincode invokes, queries and discovers the endorsers of a chaincode on a channel. Get
 // it with [Channel.Chaincode]. The EventListener field receives the chaincode's events.
 type Chaincode struct {
-	chaincode     driver.Chaincode
-	fns           driver.FabricNetworkService
+	chaincode driver.Chaincode
+	fns       driver.FabricNetworkService
+	// EventListener receives the events of this chaincode, see [EventListener.ChaincodeEvents].
 	EventListener *EventListener
 }
 

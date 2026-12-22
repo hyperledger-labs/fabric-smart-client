@@ -22,12 +22,25 @@ import (
 
 // TLSConfig defines the configuration parameters for securing database connections.
 type TLSConfig struct {
-	Enabled      bool   `json:"enabled"        mapstructure:"enabled"        yaml:"enabled"`
-	ServerName   string `json:"server_name"    mapstructure:"server_name"    yaml:"server_name"`
-	CertPath     string `json:"cert_path"      mapstructure:"cert_path"      yaml:"cert_path"`
-	KeyPath      string `json:"key_path"       mapstructure:"key_path"       yaml:"key_path"`
+	// Enabled turns TLS on; when false, the other fields are ignored and the data source is
+	// used unchanged.
+	Enabled bool `json:"enabled" mapstructure:"enabled" yaml:"enabled"`
+	// ServerName is the host name sent as SNI and, in verify-full, matched against the
+	// server certificate; empty means the name of each host connected to.
+	ServerName string `json:"server_name" mapstructure:"server_name" yaml:"server_name"`
+	// CertPath is the path of the PEM client certificate for mutual TLS; it applies only
+	// together with KeyPath.
+	CertPath string `json:"cert_path" mapstructure:"cert_path" yaml:"cert_path"`
+	// KeyPath is the path of the PEM private key of the client certificate; it applies only
+	// together with CertPath.
+	KeyPath string `json:"key_path" mapstructure:"key_path" yaml:"key_path"`
+	// RootCertPath is the path of the PEM CA certificates that verify the server
+	// certificate; empty means the system CA pool.
 	RootCertPath string `json:"root_cert_path" mapstructure:"root_cert_path" yaml:"root_cert_path"`
-	SSLMode      string `json:"ssl_mode"       mapstructure:"ssl_mode"       yaml:"ssl_mode"`
+	// SSLMode is the libpq sslmode: disable, allow, prefer, require, verify-ca or
+	// verify-full; empty means verify-full, and another value fails. Every mode but
+	// disable overrides the sslmode of the data source; disable uses it unchanged.
+	SSLMode string `json:"ssl_mode" mapstructure:"ssl_mode" yaml:"ssl_mode"`
 }
 
 // createTLSConnConfig parses the datasource string and maps the libpq sslmode

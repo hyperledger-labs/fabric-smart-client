@@ -24,6 +24,7 @@ import (
 // group in Init, so an entry provided later is not reached.
 type StoreOpenerEntry struct {
 	dig.Out
+	// Opener is the store opener to add to the group.
 	Opener driver.StoreOpener `group:"fsc-store-openers"`
 }
 

@@ -34,11 +34,17 @@ var logger = logging.MustGetLogger()
 // Client calls views on a node through its view service. It signs every command with
 // SigningIdentity and accepts a response only if it answers the command sent.
 type Client struct {
-	Transport        Transport
+	// Transport reaches the node's view service.
+	Transport Transport
+	// RandomnessReader is the source of the nonce of every command; NewClient sets
+	// crypto/rand.Reader.
 	RandomnessReader io.Reader
-	Time             func() time.Time
-	SigningIdentity  view.SerializableSigner
-	tracer           trace.Tracer
+	// Time returns the timestamp of every command; NewClient sets time.Now.
+	Time func() time.Time
+	// SigningIdentity signs the commands of CallView and StreamCallView, which name it as
+	// their creator.
+	SigningIdentity view.SerializableSigner
+	tracer          trace.Tracer
 }
 
 // NewClient returns a view client for the node described by config. config.Transport

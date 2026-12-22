@@ -119,11 +119,21 @@ func sqlOpen(dataSourceName string) (*sql.DB, error) {
 
 // Opts are the connection options Open uses for one pool.
 type Opts struct {
-	DataSource      string
-	MaxOpenConns    int
-	MaxIdleConns    int
-	MaxIdleTime     time.Duration
-	TablePrefix     string
+	// DataSource is the Postgres connection string, or the name of a TLS connection that
+	// [RegisterTLSConnection] returned. Opts with the same DataSource share one pool.
+	DataSource string
+	// MaxOpenConns is the maximum number of open connections; zero or negative means no limit.
+	MaxOpenConns int
+	// MaxIdleConns is the maximum number of idle connections; zero or negative keeps none.
+	MaxIdleConns int
+	// MaxIdleTime is how long a connection may stay idle before it is closed; zero or
+	// negative closes none for being idle.
+	MaxIdleTime time.Duration
+	// TablePrefix is the prefix of the table names; empty means "fsc". See
+	// [sqlstore.NewTableName].
+	TablePrefix string
+	// TableNameParams are the naming parameters of the table names. See
+	// [sqlstore.NewTableName].
 	TableNameParams []string
 	// StartupConnectTimeout bounds how long Open waits for the database; zero or negative
 	// means DefaultStartupConnectTimeout.

@@ -23,6 +23,7 @@ import (
 type Transaction struct {
 	view.ServiceProvider
 
+	// Transaction is the wrapped [fabric.Transaction].
 	Transaction       *fabric.Transaction
 	verifierProviders []driver.VerifierProvider
 }

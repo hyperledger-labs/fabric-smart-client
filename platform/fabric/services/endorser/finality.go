@@ -24,8 +24,12 @@ import (
 // its ID, network and channel. Its JSON encoding is one of the two inputs
 // [FinalityViewFactory.NewView] accepts.
 type Finality struct {
-	TxID    driver.TxID
+	// TxID is the ID of the transaction.
+	TxID driver.TxID
+	// Network is the name of the transaction's network; empty means the default network.
 	Network string
+	// Channel is the name of the transaction's channel; empty means the network's default
+	// channel.
 	Channel string
 }
 

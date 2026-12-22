@@ -21,7 +21,9 @@ const (
 // RWDB holds the connection pools of a persistence. Persistences that share a
 // data source share the pools.
 type RWDB struct {
-	ReadDB  *sql.DB
+	// ReadDB is the pool for reads. On Postgres it is the same pool as WriteDB.
+	ReadDB *sql.DB
+	// WriteDB is the pool for writes and schema steps. On SQLite it holds one connection.
 	WriteDB *sql.DB
 	// QueryTimeout bounds each statement of the stores built from this RWDB; zero
 	// adds no deadline. It belongs to one persistence, so a DBProvider leaves it

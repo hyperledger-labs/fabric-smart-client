@@ -55,7 +55,9 @@ var (
 
 // UnversionedRead is a key and the value stored under it, without a version.
 type UnversionedRead struct {
+	// Key is the key read.
 	Key PKey
+	// Raw is the value stored under Key.
 	Raw RawValue
 }
 
@@ -97,8 +99,10 @@ type SQLErrorWrapper interface {
 // KeyRange is the range of keys [Start, End) of a range read. A zero Start reads from the
 // first key, a zero End to the last one.
 type KeyRange struct {
+	// Start is the first key of the range, included.
 	Start PKey
-	End   PKey
+	// End is the key the range stops before, excluded.
+	End PKey
 }
 
 //go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o ../../../../../internal/view/mock/key_value_store.go -fake-name KeyValueStore . KeyValueStore

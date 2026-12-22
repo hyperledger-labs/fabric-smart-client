@@ -25,6 +25,8 @@ type Pagination interface {
 // PageIterator holds the items of one page and the [Pagination] that
 // describes it, from which the previous and next pages are reached.
 type PageIterator[R any] struct {
-	Items      iterators.Iterator[R]
+	// Items iterates over the results of the page.
+	Items iterators.Iterator[R]
+	// Pagination is the page that Items holds.
 	Pagination Pagination
 }

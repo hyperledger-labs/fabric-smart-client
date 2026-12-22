@@ -34,14 +34,20 @@ type Logger interface {
 
 // MetricsOptions selects the metrics backend.
 type MetricsOptions struct {
+	// Provider names the metrics backend: "prometheus" serves the metrics at /metrics; empty
+	// disables metrics, and any other value disables them with a warning.
 	Provider string
 }
 
 // Options configures the operations system.
 type Options struct {
+	// Metrics selects the metrics backend.
 	Metrics MetricsOptions
+	// Version is the value Start gives the version label of the fsc_version gauge.
 	Version string
-	Logger  Logger
+	// Logger is the logger the view SDK passes, through [NewLogger], to NewOperationSystem;
+	// nil means the default logger. NewOperationSystem does not read this field.
+	Logger Logger
 	// ClientAuth says whether the operations endpoints (/metrics, /logspec) demand a verified
 	// client certificate, even when the listener itself only verifies one if offered. The zero
 	// value demands one, and a request without it is rejected with 401; web.NoClientAuth serves
@@ -63,6 +69,7 @@ type Server interface {
 type System struct {
 	metrics.Provider
 
+	// Server is the listener the operations endpoints are registered on.
 	Server          Server
 	logger          Logger
 	options         Options

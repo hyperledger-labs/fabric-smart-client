@@ -36,6 +36,7 @@ const (
 // name fail the node at startup.
 type DBDriverEntry struct {
 	dig.Out
+	// Driver is the named storage driver to add to the group.
 	Driver driver.NamedDriver[driver.Driver] `group:"fsc-db-drivers"`
 }
 
@@ -44,5 +45,6 @@ type DBDriverEntry struct {
 // drivers of the same name fail the node at startup.
 type KMSDriverEntry struct {
 	dig.Out
+	// Driver is the named KMS driver to add to the group.
 	Driver kmsdriver.NamedDriver `group:"fsc-kms-drivers"`
 }

@@ -16,9 +16,11 @@ import (
 // Schema is the steps of one store type in one dialect, as `node version --json` reports them.
 type Schema struct {
 	// Store names the store type, such as "kvs" or "vault".
-	Store   string
+	Store string
+	// Dialect is the SQL dialect of Steps.
 	Dialect Dialect
-	Steps   []Step
+	// Steps are the store's steps, ordered by Version.
+	Steps []Step
 }
 
 // NewSchema returns the schema of the store that newStore builds without a database, as store

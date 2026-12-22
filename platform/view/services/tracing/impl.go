@@ -52,9 +52,14 @@ const (
 
 // Config is the node's tracing configuration, read from fsc.tracing.
 type Config struct {
-	Provider TracerType     `yaml:"provider"`
-	File     FileConfig     `yaml:"file"`
-	Otlp     OtlpConfig     `yaml:"otlp"`
+	// Provider is the tracing backend: [None], [Console], [File] or [Otlp], matched
+	// case-insensitively. Empty means None; any other value fails [Config.Validate].
+	Provider TracerType `yaml:"provider"`
+	// File configures the File backend; the other backends ignore it.
+	File FileConfig `yaml:"file"`
+	// Otlp configures the Otlp backend; the other backends ignore it.
+	Otlp OtlpConfig `yaml:"otlp"`
+	// Sampling controls what fraction of traces is recorded; None ignores it.
 	Sampling SamplingConfig `yaml:"sampling"`
 }
 
@@ -70,11 +75,14 @@ type SamplingConfig struct {
 
 // FileConfig configures the file backend.
 type FileConfig struct {
+	// Path is the file spans are written to, created or truncated when the provider is
+	// built. The File backend requires it.
 	Path string `yaml:"path"`
 }
 
 // OtlpConfig configures the OTLP collector connection.
 type OtlpConfig struct {
+	// Address is the collector's gRPC endpoint, host:port. The Otlp backend requires it.
 	Address string `yaml:"address"`
 	// TLS is the resolved client-side TLS for the collector connection. The yaml
 	// tag skips fsc.tracing.otlp.tls: that block is resolved through tlsconfig so
