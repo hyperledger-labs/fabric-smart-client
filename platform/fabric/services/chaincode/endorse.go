@@ -59,7 +59,11 @@ func (v *EndorseView) Endorse(viewCtx view.Context) (*fabric.Envelope, error) {
 		v.invokeCall.InvokerIdentity = fNetwork.IdentityProvider().DefaultIdentity()
 	}
 
-	invocation := channel.Chaincode(v.invokeCall.ChaincodeName).Endorse(
+	chaincode := channel.Chaincode(v.invokeCall.ChaincodeName)
+	if chaincode == nil {
+		return nil, errors.Errorf("fabric chaincode %s not found", v.invokeCall.ChaincodeName)
+	}
+	invocation := chaincode.Endorse(
 		v.invokeCall.Function,
 		v.invokeCall.Args...,
 	).WithInvokerIdentity(

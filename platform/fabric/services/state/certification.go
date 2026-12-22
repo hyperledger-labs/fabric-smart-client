@@ -158,7 +158,11 @@ func (*chaincodeCertifier) VerifyInputCertificationAt(ctx context.Context, n *Na
 	if err != nil {
 		return errors.Wrapf(err, "failed getting channel [%s:%s]", n.tx.Network(), n.tx.Channel())
 	}
-	endorsers, err := ch.Chaincode(cn).Discover().Call(ctx)
+	chaincode := ch.Chaincode(cn)
+	if chaincode == nil {
+		return errors.Errorf("fabric chaincode %s not found", cn)
+	}
+	endorsers, err := chaincode.Discover().Call(ctx)
 	if err != nil {
 		return errors.Wrapf(err, "failed asking endorsers for to [%s,%s,%s] for [%s]", n.tx.Channel(), cn, cv, id)
 	}
@@ -222,7 +226,11 @@ func (*chaincodeCertifier) CertifyInput(ctx context.Context, n *Namespace, id st
 	if err != nil {
 		return errors.Wrapf(err, "failed getting channel [%s:%s]", n.tx.Network(), n.tx.Channel())
 	}
-	env, err := ch.Chaincode(cn).Endorse(certificationFnc, id, n.tx.ID()).WithInvokerIdentity(
+	chaincode := ch.Chaincode(cn)
+	if chaincode == nil {
+		return errors.Errorf("fabric chaincode %s not found", cn)
+	}
+	env, err := chaincode.Endorse(certificationFnc, id, n.tx.ID()).WithInvokerIdentity(
 		fns.IdentityProvider().DefaultIdentity(),
 	).Call(ctx)
 	if err != nil {

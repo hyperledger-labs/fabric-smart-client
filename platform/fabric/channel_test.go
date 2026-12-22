@@ -93,3 +93,14 @@ func TestChannel(t *testing.T) {
 	require.Equal(t, "mycc", ccMgr.ChaincodeArgsForCall(0))
 	require.Equal(t, 1, ch.ChaincodeManagerCallCount())
 }
+
+// A channel without a chaincode manager, as on a Chaguar network, has no chaincodes.
+func TestChannelChaincodeWithoutManager(t *testing.T) {
+	t.Parallel()
+	channel := NewChannel(&mockChannelSubscriber{}, &fdrivermock.FabricNetworkService{}, &fdrivermock.Channel{})
+	require.Nil(t, channel.Chaincode("cc"))
+
+	ch := &fdrivermock.Channel{}
+	ch.ChaincodeManagerReturns(&fdrivermock.ChaincodeManager{})
+	require.NotNil(t, NewChannel(&mockChannelSubscriber{}, &fdrivermock.FabricNetworkService{}, ch).Chaincode("cc"))
+}
