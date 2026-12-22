@@ -1,0 +1,28 @@
+<mxfile>
+  <diagram name="Fault proxies" id="fault-proxies">
+    <mxGraphModel background="#FFFFFF" grid="0" page="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="alice" value="alice" style="rounded=0;html=0;shadow=0;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontFamily=Helvetica;fontSize=12;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="0" y="110" width="160" height="50" as="geometry"/></mxCell>
+        <mxCell id="pp" value="Peer proxy" style="rounded=0;html=0;shadow=0;fillColor=#D5E8D4;strokeColor=#82B366;fontFamily=Helvetica;fontSize=12;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="260" y="0" width="160" height="50" as="geometry"/></mxCell>
+        <mxCell id="peer" value="Org1 peer" style="rounded=0;html=0;shadow=0;fillColor=#F5F5F5;strokeColor=#666666;fontFamily=Helvetica;fontSize=12;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="520" y="0" width="160" height="50" as="geometry"/></mxCell>
+        <mxCell id="bp" value="P2P proxy" style="rounded=0;html=0;shadow=0;fillColor=#D5E8D4;strokeColor=#82B366;fontFamily=Helvetica;fontSize=12;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="260" y="110" width="160" height="50" as="geometry"/></mxCell>
+        <mxCell id="bob" value="bob" style="rounded=0;html=0;shadow=0;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontFamily=Helvetica;fontSize=12;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="520" y="110" width="160" height="50" as="geometry"/></mxCell>
+        <mxCell id="dp" value="Database proxy" style="rounded=0;html=0;shadow=0;fillColor=#D5E8D4;strokeColor=#82B366;fontFamily=Helvetica;fontSize=12;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="780" y="110" width="160" height="50" as="geometry"/></mxCell>
+        <mxCell id="db" value="bob's Postgres" style="rounded=0;html=0;shadow=0;fillColor=#F5F5F5;strokeColor=#666666;fontFamily=Helvetica;fontSize=12;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="1040" y="110" width="160" height="50" as="geometry"/></mxCell>
+        <mxCell id="src" value="FSC nodes and peers" style="rounded=0;html=0;shadow=0;fillColor=none;strokeColor=none;fontFamily=Helvetica;fontSize=12;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="0" y="240" width="160" height="50" as="geometry"/></mxCell>
+        <mxCell id="op" value="Orderer proxies&#xa;in the channel configuration" style="rounded=0;html=0;shadow=0;fillColor=#D5E8D4;strokeColor=#82B366;fontFamily=Helvetica;fontSize=12;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="260" y="240" width="220" height="50" as="geometry"/></mxCell>
+        <mxCell id="ord" value="Orderers&#xa;raft between them stays direct" style="rounded=0;html=0;shadow=0;fillColor=#F5F5F5;strokeColor=#666666;fontFamily=Helvetica;fontSize=12;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="580" y="240" width="220" height="50" as="geometry"/></mxCell>
+        <mxCell id="e1" value="deliver, queries" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1;fontFamily=Helvetica;fontSize=12;fontColor=#333333;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;" edge="1" parent="1" source="alice" target="pp"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1;fontFamily=Helvetica;fontSize=12;fontColor=#333333;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="pp" target="peer"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e3" value="sessions" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1;fontFamily=Helvetica;fontSize=12;fontColor=#333333;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="alice" target="bp"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1;fontFamily=Helvetica;fontSize=12;fontColor=#333333;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="bp" target="bob"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1;fontFamily=Helvetica;fontSize=12;fontColor=#333333;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="bob" target="dp"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1;fontFamily=Helvetica;fontSize=12;fontColor=#333333;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="dp" target="db"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e7" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1;fontFamily=Helvetica;fontSize=12;fontColor=#333333;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="src" target="op"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1;fontFamily=Helvetica;fontSize=12;fontColor=#333333;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="op" target="ord"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

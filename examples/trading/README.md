@@ -129,15 +129,30 @@ Their limits are the buyer's budget and the seller's floor, and neither side
 ever learns the other's limit. A seller cannot list below its own floor, and a
 buyer cannot open above its budget or bid more than it holds.
 
-The first trade in the test goes like this. The mine asks 100 with a floor of
-90 and a step of 5. The refinery opens at 80 with a budget of 100 and a step
-of 10:
+The first trade in the test goes like this, from the browse to the swap
+described below. The mine asks 100 with a floor of 90 and a step of 5. The
+refinery opens at 80 with a budget of 100 and a step of 10:
 
-```text
-refinery -> mine      offer   80
-mine     -> refinery  counter 95
-refinery -> mine      counter 90
-mine     -> refinery  accept  90
+```mermaid
+sequenceDiagram
+    accTitle: A trade, from browsing to the swap
+    accDescr: The refinery, the buyer, asks the market for open listings and gets the ones still open on the ledger. It opens a session with the mine, the seller, and offers 80; the mine counters 95, the refinery counters 90, and the mine accepts 90. The refinery builds the swap and signs it, then sends it to the mine over the same session; the mine checks the agreed price and signs. The market endorses the swap after its own checks, and the refinery has it ordered and waits for finality.
+    participant B as Refinery (buyer)
+    participant S as Mine (seller)
+    participant M as Market
+    participant N as Chaguar network
+    B->>M: Browse: open listings
+    M-->>B: Listings still open on the ledger
+    B->>S: offer 80
+    S-->>B: counter 95
+    B->>S: counter 90
+    S-->>B: accept 90
+    Note over B: Build the swap and sign it
+    B->>S: Swap transaction, over the same session
+    S-->>B: Signature, after checking the agreed deal
+    B->>M: Swap transaction
+    M-->>B: Endorsement, after the market's checks
+    B->>N: Order it, wait for finality
 ```
 
 ### 3. Swap

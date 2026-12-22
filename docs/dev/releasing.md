@@ -7,6 +7,20 @@ fixes reach a release branch.
 
 ## How FSC is released
 
+```mermaid
+flowchart LR
+    accTitle: Release branches and backports
+    accDescr: On main, v1.0.0-rc1, v1.0.0 and v1.1.0 are tagged one after another, and a fix merges before v1.2.0. When that fix is the first one for v1.1 that needs a backport, release-1.1 starts at the v1.1.0 tag. The fix is cherry-picked onto release-1.1 through a backport PR, and v1.1.1 is tagged there.
+    subgraph main
+        R1[v1.0.0-rc1] --> R2[v1.0.0] --> R3[v1.1.0] --> F[fix] --> R4[v1.2.0]
+    end
+    subgraph release-1.1
+        B[cherry-pick of the fix] --> P[v1.1.1]
+    end
+    R3 -->|first backport:<br/>branch from the tag| B
+    F -.->|backport PR| B
+```
+
 - A minor `vX.Y.0` is cut from `main`, which develops the next minor.
 - A new major version `vX.0.0` (X ≥ 1) is first cut as _release candidates_
   `vX.0.0-rc1`, `vX.0.0-rc2` and so on, all from `main`, so that Panurus and the

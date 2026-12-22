@@ -276,11 +276,20 @@ under `notificationService.endpoints` and `queryService.endpoints`. The node
 dials every endpoint and uses the first one that is not failing, so when its
 committer goes down it moves to another without a restart:
 
-| Path                                                                                           | Moves                                                                   |
-| ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Queries (transaction status, channel configuration)                                            | after a call fails with `Unavailable`, retried once on another endpoint |
-| Notification stream (finality)                                                                 | when the stream reconnects                                              |
-| Ledger API (`GetBlockByNumber`, `GetBlockNumberByTxID`, `GetTransactionByID`, `GetLedgerInfo`) | after a call fails with `Unavailable`, retried once on another endpoint |
+![An FSC node with its finality listeners, its ledger API (GetTransactionByID
+and others) and its query service (transaction status, channel configuration).
+The finality listeners and the ledger API connect to the first endpoint in
+notificationService.endpoints that is not failing, the committers' sidecars; the
+query service to the first one in queryService.endpoints, their query services.
+The notification stream moves to another committer when it reconnects; ledger
+and query calls that fail with Unavailable are retried once
+elsewhere.](../../imgs/chaguar-committers.svg)
+
+| Path                                                                                           | Endpoints                                                                                        | Moves                                                                   |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| Queries (transaction status, channel configuration)                                            | `queryService.endpoints`                                                                         | after a call fails with `Unavailable`, retried once on another endpoint |
+| Notification stream (finality)                                                                 | `notificationService.endpoints`                                                                  | when the stream reconnects                                              |
+| Ledger API (`GetBlockByNumber`, `GetBlockNumberByTxID`, `GetTransactionByID`, `GetLedgerInfo`) | `notificationService.endpoints`; `GetTransactionByID` also asks the query service for the status | after a call fails with `Unavailable`, retried once on another endpoint |
 
 A call made while every committer is down fails with the error of the last
 attempt.

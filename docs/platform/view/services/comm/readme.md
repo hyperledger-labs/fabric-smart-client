@@ -203,6 +203,27 @@ both support, so a node talks to peers of its own release and of the previous
 one at the same time. Two nodes without a common version of a component refuse
 each other's sessions, whichever opens them.
 
+```mermaid
+sequenceDiagram
+    accTitle: Format negotiation on a session
+    accDescr: When the stream opens, each node sends its preamble with the range of every component it supports. On the first Send or version read, the initiator session picks, per component, the highest version both ranges contain, or 0 if there is none. With a 0 the session sends nothing and fails with ErrNoCommonVersion. Otherwise every message it sends states the chosen versions in ViewPacket.versions. The responder counts a component the message does not state as version 1, checks the versions against its own ranges and answers a version outside them with no_common_version.
+    participant I as Initiator session
+    participant R as Responder node
+    I->>R: Stream opens: preamble with component ranges
+    R-->>I: Preamble with component ranges
+    Note over I: First Send or version read: per component,<br/>the highest version in both ranges, else 0
+    alt A component has version 0
+        Note over I: Send fails with ErrNoCommonVersion,<br/>nothing is sent
+    else
+        I->>R: First message, ViewPacket.versions
+        Note over R: A component not stated counts as 1
+        opt Version outside its range
+            R-->>I: no_common_version
+        end
+        I->>R: Every later message, the same versions
+    end
+```
+
 - **Components**: every binary publishes FSC's `view`, `fabric` and `chaguar`
   (`preamble.FSCComponents`), with or without the Chaguar platform. An
   application adds its own with

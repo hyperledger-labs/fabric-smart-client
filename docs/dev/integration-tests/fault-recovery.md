@@ -301,6 +301,13 @@ lists those proxies as the `OrdererEndpoints` in `configtx.yaml` and builds the
 channel genesis block again; FSC nodes and peers then reach the orderers through
 them, while raft traffic stays direct.
 
+![The proxies SetFaultProxies starts in the Fabric partition test. alice reaches
+the Org1 peer for delivery and queries through a peer proxy, and opens sessions
+to bob through a P2P proxy. bob reaches its Postgres through a database proxy.
+FSC nodes and peers reach the orderers through orderer proxies, which the
+channel configuration lists; raft between the orderers stays
+direct.](../../imgs/fault-proxies.svg)
+
 It also turns on alice's gRPC client keepalive (`KeepaliveTime`, 60 s, plus
 `KeepaliveTimeout`, 10 s). nwo leaves gRPC keepalive off for every other node,
 and without it a silent partition of the delivery peer is never detected. The

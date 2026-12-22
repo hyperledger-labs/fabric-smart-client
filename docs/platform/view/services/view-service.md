@@ -27,6 +27,8 @@ and communicate with other FSC nodes. The service manages:
 
 ```mermaid
 graph TB
+    accTitle: View service components
+    accDescr: The view manager uses the view registry and the context factory and holds the view contexts; a context uses the session manager and the P2P service. The manager also runs view instances, which run through RunViewNow.
     Manager[View Manager]
     Registry[View Registry]
     ContextFactory[Context Factory]
@@ -173,6 +175,8 @@ The `Sessions` component manages communication sessions within a context:
 
 ```mermaid
 sequenceDiagram
+    accTitle: Initiator flow
+    accDescr: InitiateView makes the manager create a context through the context factory and run the view in it. The view gets a session for a party, sends a message to the remote node and receives the response. The result goes back through the context to the manager, which disposes of the context and returns the result.
     participant User
     participant Manager
     participant ContextFactory
@@ -222,6 +226,8 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
+    accTitle: Responder flow
+    accDescr: For an incoming message the P2P service looks up the responder, its identity and authorizer in the registry and, if an authorizer is set, authorizes the sender. The manager joins the existing context or creates and registers a new one. The responder runs in the context, uses its default session to send and receive, and returns. The P2P service releases the context, which the manager disposes of after the last responder.
     participant Remote
     participant P2P
     participant Manager
@@ -285,6 +291,11 @@ sessions of the same protocol. Each responder runs on its own go context, so
 that one responder returning does not cancel another. The shared context, and
 every session registered in it, lives until the last responder releases it,
 either by returning or because its go context is done.
+
+A message from a remote node reaches the P2P service through the comm service
+and runs a responder as in the chart above. The admission checks before it, and
+the error reply each one sends, are in
+[Error replies a node sends unasked](comm/readme.md#error-replies-a-node-sends-unasked).
 
 ## Context types
 
@@ -588,37 +599,6 @@ disclose to a remote, potentially untrusted caller is the responder view's
 responsibility, not the P2P service's. See the
 [View API](../view-api.md#send-and-receive) for guidance on what responder views
 should and shouldn't return as errors.
-
-### Message flow
-
-```mermaid
-sequenceDiagram
-    participant Remote
-    participant Comm
-    participant P2P
-    participant Manager
-    participant Context
-    participant Responder
-
-    Remote->>Comm: ViewPacket
-    Comm->>P2P: Message
-    P2P->>Manager: ResponderForCaller(protocol, caller)
-    Manager-->>P2P: Responder View, identity, authorizer
-
-    P2P->>Manager: NewResponderContext(...)
-    Manager-->>P2P: Context (new or joined), release
-
-    P2P->>Context: RunView(responder)
-    Context->>Responder: Call(context)
-    Responder-->>Context: Result
-    Context-->>P2P: Complete
-
-    alt Error
-        P2P->>Context: Session().SendError(ctx, err)
-    end
-
-    P2P->>Manager: release()
-```
 
 ## Best practices
 
