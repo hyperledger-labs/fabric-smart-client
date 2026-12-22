@@ -18,15 +18,13 @@ type filtered[A any] struct {
 }
 
 func (it *filtered[A]) Next() (*A, error) {
-	next, err := it.Iterator.Next()
-	if err != nil {
-		return nil, err
+	for {
+		next, err := it.Iterator.Next()
+		if err != nil || next == nil {
+			return nil, err
+		}
+		if it.filter(next) {
+			return next, nil
+		}
 	}
-	if next == nil {
-		return nil, nil
-	}
-	if !it.filter(next) {
-		return it.Next()
-	}
-	return next, nil
 }
