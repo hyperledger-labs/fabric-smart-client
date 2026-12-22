@@ -19,7 +19,9 @@ type stream[T any] interface {
 
 // Stream adapts a gRPC-style receive stream to an [Iterator]. Next turns
 // io.EOF into the exhaustion signal (zero value, nil error); any other error
-// from Recv is returned as-is. Close sends the stream's half-close.
+// from Recv is returned as-is. The iterator does not own the stream's context:
+// Close only sends the half-close, so a caller that stops before the end must
+// also cancel that context to release the stream.
 func Stream[T any](cli stream[T]) Iterator[T] {
 	return &streamIterator[T]{cli: cli}
 }

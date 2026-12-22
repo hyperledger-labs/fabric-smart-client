@@ -80,10 +80,12 @@ type Node struct {
 	configErr error
 }
 
-// New returns a new node for the given configuration path. If no configuration file is
-// found, the node is built on an empty configuration and Start, Migrate and Config return
-// that error, so commands that need no configuration, such as `version`, still run. Any other
-// configuration error is returned.
+// New returns a new node configured by the core.yaml it finds first in confPath, the working
+// directory or /etc/hyperledger-labs/fabric-smart-client-node; when FSCNODE_CFG_PATH is set,
+// only that directory is searched. Loading the file also configures the logging of the whole
+// process. If no core.yaml is found, the node is built on an empty configuration and Install,
+// Start, Migrate and Config return that error, so commands that need no configuration, such
+// as `version`, still run. Any other configuration error is returned.
 func New(confPath string) (*Node, error) {
 	cfg, err := config.NewService(confPath)
 	if !errors.Is(err, config.ErrConfigFileNotFound) {
@@ -158,7 +160,8 @@ func (n *Node) Install(ctx context.Context) (err error) {
 // Start installs every SDK unless Install has run, then starts and post-starts them. The
 // node context passed to the SDKs keeps the values of ctx but not its cancellation: only
 // Stop ends it, after draining running views. After an error, call Stop to release what
-// the SDKs started. A custom main runs a node with
+// the SDKs started. Call Start at most once, and not concurrently with Stop: a stopped node
+// must not be started again. A custom main runs a node with
 //
 //	if err := n.Start(ctx); err != nil { ... }
 //	<-ctx.Done()
@@ -202,9 +205,12 @@ func (n *Node) Start(ctx context.Context) (err error) {
 // which builds their services and fills the registry, and no module's Start runs.
 // It then opens every store through the driver.StoreOpener in the registry. If opts
 // make migrate.CheckOnly true, it runs no schema step and fails if a store has steps
-// pending; otherwise it runs the pending steps, whatever skipCreateTable the
-// persistences set. opts, such as migrate.WithContract and migrate.WithForgetOpeners,
-// apply to every store opened during the call.
+// pending; otherwise it runs the pending steps up to the first contract step, and the
+// contract steps too with migrate.WithContract or on a fresh store, whatever
+// skipCreateTable the persistences set; a pending Required contract step it does not
+// run makes it fail with migrate.ErrContractPending. opts, such as
+// migrate.WithContract and migrate.WithForgetOpeners, apply to every store opened
+// during the call.
 // Installing loads the node's identities, so Migrate needs the same configuration
 // and key material as a running node.
 // Stores opened only after Start, such as a channel's vault added at runtime,
@@ -275,8 +281,9 @@ func forceSkipCreateTable(cs configService, skip bool) error {
 }
 
 // Stop shuts the node down and returns once it has stopped:
-//  1. it drains: the driver.Drainer in the registry refuses new work and waits for running views, for
-//     at most fsc.shutdown.drainTimeout;
+//  1. it drains: the driver.Drainer in the registry refuses new work and waits for running views up
+//     to fsc.shutdown.drainTimeout; the view SDK's Drainer then cancels the views this node
+//     initiated that still run;
 //  2. it cancels the node context passed to Start;
 //  3. it calls Stop on every SDK, in reverse install order, passing them one context that ends
 //     at fsc.shutdown.teardownTimeout. Once it ends, the SDKs get one more second to release

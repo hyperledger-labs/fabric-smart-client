@@ -50,10 +50,13 @@ func peersCmd(c fscNode) *cobra.Command {
 		Long: `With --check, dials every peer in fsc.endpoint.resolvers with the node's P2P identity,
 reads the preamble the peer sends, disconnects, and reports per component whether this
 binary's range of wire format versions overlaps the peer's. It opens no session, starts no
-view, opens no database and changes nothing. Only websocket P2P is supported.
+view, opens no database and changes nothing. Only websocket P2P and the file and pkcs11
+(built with -tags pkcs11) identity types are supported.
 
-Exit codes: 0 every peer is compatible, 14 a peer's framing epoch differs or a component's
-ranges do not overlap, 1 a peer could not be reached or the command failed, 2 invalid arguments.`,
+Exit codes: 0 every peer is compatible, 14 a peer sent a preamble this binary refuses, such
+as one of another framing epoch, or a component's ranges do not overlap, 1 a peer could not
+be reached or the command failed, 2 invalid arguments. When peers fail for different
+reasons, 1 wins over 14.`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) != 0 {
 				return usageError(cmd, errors.Errorf("unexpected arguments %q", args))

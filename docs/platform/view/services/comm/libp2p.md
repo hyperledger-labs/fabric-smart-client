@@ -15,9 +15,9 @@ party the node opens sessions to needs a `P2P` address.
 
 ### Key characteristics
 
-- **Addressing**: Peers are dialed at the address from the endpoint resolver;
-  with no address the host uses one it already knows for the peer, such as from
-  a live connection, and otherwise fails.
+- **Addressing**: A live connection to the peer is reused; otherwise the host
+  dials the address from the endpoint resolver, or one it learned from an
+  earlier connection, and fails without one.
 - **Transport**: TCP. The host does not reuse its listen port for outgoing
   connections, so two nodes that dial each other at the same moment get two
   connections instead of one that neither can secure.
@@ -107,8 +107,10 @@ In libp2p mode, the `PeerID` is the primary identifier.
 
 ## Performance and hardening
 
-- **Connection Manager**: Configured with a "low water mark" of 100 and a "high
-  water mark" of 400 connections to prevent resource exhaustion.
+- **Connection Manager**: trims the connections above a high water mark down to
+  a low water mark, sparing connections younger than a grace period. The
+  defaults are 400, 100 and 60 seconds; `fsc.p2p.opts.libp2p.connManager` sets
+  them.
 - **Read Limits (OOM Protection)**: Incoming messages are limited by
   `fsc.p2p.maxRecvMsgSize` (default 10 MiB) to prevent remote memory exhaustion
   attacks. The system reads the varint-encoded length prefix and validates it
@@ -179,7 +181,7 @@ fsc:
 | :------------------ | :---------------------------------------------------- |
 | Host Implementation | `platform/view/services/comm/host/libp2p/host.go`     |
 | Stream Wrapper      | `platform/view/services/comm/host/libp2p/stream.go`   |
-| Configuration       | `platform/view/services/comm/host/libp2p/provider.go` |
+| Configuration       | `platform/view/services/comm/host/libp2p/config.go`   |
 | SDK Module          | `platform/view/services/comm/host/libp2p/sdk/sdk.go`  |
 | Protobuf Reader     | `internal/view/comm/io/reader.go`                     |
 | Metrics             | `platform/view/services/comm/host/libp2p/metrics.go`  |

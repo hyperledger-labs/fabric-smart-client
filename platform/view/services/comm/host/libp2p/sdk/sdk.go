@@ -18,7 +18,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host/libp2p"
 )
 
-// Module adds the libp2p host, which a node uses when fsc.p2p.type is libp2p.
+// Module adds the libp2p host, which a node uses when fsc.p2p.type is libp2p. The libp2p host
+// supports only an fsc.identity key in fsc.identity.key.file; use the websocket host for a key
+// the KMS driver keeps elsewhere, such as in an HSM.
 type Module struct{}
 
 // Install provides the libp2p host into the view SDK's host providers.

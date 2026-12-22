@@ -43,10 +43,11 @@ func nodeCmd(n fscNode, setup func() error) *cobra.Command {
 
 // Exit codes of `node migrate` and `node peers --check`.
 const (
-	// ExitFailed means the command could not run or a store could not be
-	// checked or migrated: configuration, connection, lock or step failure.
+	// ExitFailed means the command could not run, a store could not be
+	// checked or migrated (configuration, connection, lock or step failure),
+	// or `node peers --check` could not reach a peer.
 	ExitFailed = 1
-	// ExitUsage means invalid arguments; no store was opened.
+	// ExitUsage means invalid arguments; no store was opened and no peer dialed.
 	ExitUsage = 2
 	// ExitPending means --check found steps pending, or a store requires a
 	// contract step that has not run.

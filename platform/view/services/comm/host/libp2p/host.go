@@ -58,7 +58,8 @@ type host struct {
 }
 
 // newLibP2PHost creates a host that listens on config.ListenAddress. It finds no peers on its
-// own: NewStream dials the address its caller passes.
+// own: NewStream reuses a live connection to the peer, or dials the address its caller passes
+// or one the host learned from an earlier connection.
 func newLibP2PHost(config libp2pConfig, priv crypto.PrivKey, metrics *metrics) (*host, error) {
 	listenAddress := config.ListenAddress()
 	logger.Debugf("libp2p: Creating new host at [%s]...", listenAddress)

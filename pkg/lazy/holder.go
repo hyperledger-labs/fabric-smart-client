@@ -27,7 +27,8 @@ type Holder[V any] interface {
 }
 
 // NewHolder returns a [Holder] that produces its value from provider on
-// first use and, on Reset, releases it through closer.
+// first use and, on Reset, releases it through closer. closer must not be nil if
+// Reset may be called while a value is held.
 func NewHolder[V any](provider func() (V, error), closer func(V) error) Holder[V] {
 	return &lazyHolder[V]{provider: provider, closer: closer}
 }

@@ -6,7 +6,8 @@ SPDX-License-Identifier: Apache-2.0
 
 package iterators
 
-// Filter lazily filters an iterator
+// Filter returns a lazy [Iterator] over the elements of iterator for which filter
+// returns true. Closing the returned [Iterator] closes iterator.
 func Filter[A any](iterator Iterator[*A], filter Predicate[*A]) Iterator[*A] {
 	return &filtered[A]{Iterator: iterator, filter: filter}
 }

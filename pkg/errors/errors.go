@@ -4,9 +4,10 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-// Package errors provides helpers for creating, annotating, wrapping, and joining
-// errors, which record a stack trace, and for inspecting the errors they wrap.
-// [Is] and [As] follow the standard library.
+// Package errors provides helpers for creating, wrapping, annotating and joining
+// errors, and for inspecting the errors they wrap. [New], [Errorf], [Wrap], [Wrapf]
+// and [Join] record a stack trace; [WithMessage] and [WithMessagef] do not. [Is]
+// and [As] follow the standard library, except that [Is] of two nil errors is false.
 package errors
 
 import (
@@ -15,12 +16,16 @@ import (
 	"github.com/cockroachdb/errors"
 )
 
-// Join returns an error that wraps the given errors.
+// Join returns an error that wraps the non-nil errors in errs and records a stack
+// trace. It returns nil if every error in errs is nil.
 func Join(errs ...error) error {
 	return errors.Join(errs...)
 }
 
-// Cause returns the underlying cause of the error, if possible.
+// Cause returns the innermost error of err, unwrapping every wrapper that has a
+// single cause; it stops at an error that wraps several, such as the one inside
+// what [Join] returns, and returns nil for nil. Do not compare a cause with a
+// sentinel error; test err itself with [Is].
 func Cause(err error) error {
 	return errors.Cause(err)
 }
@@ -46,12 +51,13 @@ func Wrapf(err error, format string, args ...any) error {
 	return errors.Wrapf(err, format, args...)
 }
 
-// WithMessagef annotates err with the format specifier.
+// WithMessagef is [WithMessage] with a message built from format and args.
 func WithMessagef(err error, format string, args ...any) error {
 	return errors.WithMessagef(err, format, args...)
 }
 
-// WithMessage annotates err with message.
+// WithMessage prefixes the message of err with message, without recording a stack
+// trace. It returns nil when err is nil.
 func WithMessage(err error, message string) error {
 	return errors.WithMessage(err, message)
 }
@@ -62,9 +68,10 @@ func Wrap(err error, message string) error {
 	return errors.Wrap(err, message)
 }
 
-// Errorf formats according to a format specifier and returns the string
-// as a value that satisfies error.
-// Errorf also records the stack trace at the point it was called.
+// Errorf returns an error with the message built from format and args, and
+// records a stack trace. The operand of a %w verb is wrapped, so [Is] and [As]
+// find it; an error printed with another verb is not. Use at most one %w; to wrap
+// several errors, use [Join].
 func Errorf(format string, args ...any) error {
 	return errors.Errorf(format, args...)
 }

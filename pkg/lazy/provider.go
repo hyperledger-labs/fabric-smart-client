@@ -17,8 +17,8 @@ import "sync"
 // run one at a time, so a build never overlaps another build or the eviction
 // of its key. Builds of
 // different keys run concurrently, so the provider function must be safe for
-// concurrent use with different keys. It must not call Get, Update or Delete
-// of its own provider: for the key it builds that deadlocks at once, and for
+// concurrent use with different keys. It must not call Get, Await, Update or
+// Delete of its own provider: for the key it builds that can deadlock at once, and for
 // other keys two builds can wait for each other. Peek, Length and a Get of a
 // cached key never wait for a build.
 //
