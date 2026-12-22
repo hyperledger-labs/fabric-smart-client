@@ -556,7 +556,7 @@ type SignedCommandResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Response is the serialised version of a CommandResponse message
 	Response []byte `protobuf:"bytes,1,opt,name=response,proto3" json:"response,omitempty"`
-	// Signature is the signature over command
+	// Signature is the node's signature over response
 	Signature     []byte `protobuf:"bytes,2,opt,name=signature,proto3" json:"signature,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

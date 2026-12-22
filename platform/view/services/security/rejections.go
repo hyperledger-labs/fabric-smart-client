@@ -4,8 +4,8 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-// Package security records data a node refused from remote peers because it
-// failed a security check.
+// Package security records inputs a node refused because they failed a
+// security check.
 package security
 
 import (
@@ -29,7 +29,7 @@ var logger = logging.MustGetLogger()
 type Kind string
 
 const (
-	// KindBindingRefused is a binding the binding store refused to store.
+	// KindBindingRefused is a binding the endpoint service refused to make.
 	KindBindingRefused Kind = "binding_refused"
 	// KindBindingConflict is a binding that conflicts with an existing one.
 	KindBindingConflict Kind = "binding_conflict"

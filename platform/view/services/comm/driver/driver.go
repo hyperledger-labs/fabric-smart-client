@@ -39,13 +39,17 @@ type HostFactory interface {
 // StreamInfo describes the stream a session needs to a remote peer, for [P2PHost.NewStream]
 // and [P2PHost.StreamHash].
 type StreamInfo struct {
-	// Always available
+	// RemotePeerID is the identifier of the remote peer.
 	RemotePeerID PeerID
-	// Not available before creation of stream
+	// RemotePeerAddress is the remote peer's address. For [P2PHost.NewStream] it is a hint,
+	// possibly empty, that a host may replace with an address it knows for the peer. On an
+	// accepted stream it is the address the connection came from.
 	RemotePeerAddress PeerIPAddress
-	// Not available when web socket returns an error
+	// ContextID is the ID of the context the session belongs to. On an accepted stream it
+	// may match no context, because a host need not carry the dialer's IDs.
 	ContextID string
-	// Not available when web socket returns an error
+	// SessionID is the ID of the session. On an accepted stream it may match no session,
+	// because a host need not carry the dialer's IDs.
 	SessionID string
 }
 

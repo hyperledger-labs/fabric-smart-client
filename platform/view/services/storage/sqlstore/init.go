@@ -14,7 +14,8 @@ import (
 var ncProvider = db.NewTableNameCreator("fsc")
 
 // TableName returns the name of a store's table from the suffix the store
-// gives it, such as "kvs". It fails if suffix is not a valid identifier.
+// gives it, such as "kvs". It fails if suffix is empty or holds a character other
+// than letters and '_'.
 type TableName func(suffix string) (string, error)
 
 // PersistenceConstructor builds a store over dbs that names its tables with table.
@@ -24,9 +25,10 @@ type PersistenceConstructor[V DBObject] func(dbs *RWDB, table TableName) (V, err
 // table prefix prefix: "<prefix>_<params>_<suffix>", with prefix "fsc" if
 // empty. params keep the names of stores that share a prefix distinct, such as
 // the vaults of different channels: each param is escaped on its own and the
-// params are joined with "__". It fails if prefix is not a valid identifier;
-// the TableName fails if a param holds a character other than letters, digits,
-// '-' and '.'.
+// params are joined with "__". Only the prefix is lowercased. It fails if
+// prefix is too long or holds a character other than letters and '_'; the
+// TableName fails if a param holds a character other than letters, digits, '-'
+// and '.'.
 func NewTableName(prefix string, params ...string) (TableName, error) {
 	nc, err := ncProvider.GetFormatter(prefix)
 	if err != nil {

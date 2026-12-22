@@ -338,10 +338,14 @@ func newOptions(opts []Option) (options, error) {
 	return o, nil
 }
 
-// WithCheckOnly makes Migrate run no step and create nothing. It returns
-// ErrPending if any step is pending. CreateSchema with WithCheckOnly does not
-// call CreateSchema on a store that is not Versioned. This is the behavior a
-// store needs under skipCreateTable: true.
+// WithCheckOnly makes Migrate run no step and create no table. It returns
+// ErrPending if a step that Migrate would run is pending, or
+// ErrContractPending, which matches ErrPending, if a Required contract step has
+// not run; otherwise it records the opener, as Migrate does. Any other contract
+// step that Migrate would not run, and the steps after it, do not count (see
+// WithContract). CreateSchema with WithCheckOnly does not call CreateSchema on a
+// store that is not Versioned. This is the behavior a store needs under
+// skipCreateTable: true.
 func WithCheckOnly() Option {
 	return func(o *options) error {
 		o.checkOnly = true
@@ -437,7 +441,7 @@ var inProgress atomic.Int64
 func InProgress() bool { return inProgress.Load() > 0 }
 
 // CreateSchema prepares obj's schema: it runs Migrate with opts if obj
-// implements Versioned, and obj.CreateSchema otherwise. db is the pool Migrate
+// implements Versioned, and obj.CreateSchema otherwise. sqlDB is the pool Migrate
 // uses; see the package documentation for which pool each dialect needs.
 func CreateSchema(ctx context.Context, sqlDB *sql.DB, d Dialect, prefix string, obj interface{ CreateSchema(context.Context) error }, opts ...Option) error {
 	if v, ok := obj.(Versioned); ok {

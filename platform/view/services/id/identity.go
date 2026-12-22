@@ -15,8 +15,9 @@ import (
 )
 
 // LoadIdentity reads the PEM-encoded certificate at certPath and returns it in
-// the canonical form CanonicalIdentity produces. It fails if the file holds no
-// parsable certificate.
+// the canonical form CanonicalIdentity produces. The first PEM block in the
+// file must be the certificate; it fails if that block is not a parsable
+// certificate.
 func LoadIdentity(certPath string) ([]byte, error) {
 	raw, err := readPemFile(certPath)
 	if err != nil {

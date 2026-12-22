@@ -12,9 +12,9 @@ import (
 
 // Pagination describe a moving page
 type Pagination interface {
-	// Prev moves the pagination pointer to the prev page
+	// Prev returns the pagination of the previous page. The receiver is not changed.
 	Prev() (Pagination, error)
-	// Next moves the pagination pointer to the next page
+	// Next returns the pagination of the next page. The receiver is not changed.
 	Next() (Pagination, error)
 	// Equal checks whether a given pagination struct is of the same type and with the same parameters
 	Equal(Pagination) bool

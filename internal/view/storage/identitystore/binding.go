@@ -128,8 +128,12 @@ func (db *BindingStore) schema() string {
 
 // PutBindings binds each ephemeral to longTerm, and longTerm to itself, the self-row that marks
 // it as a long-term identity. If longTerm is itself bound to an identity that has a self-row,
-// the ephemerals are bound to that identity instead. An identity with neither a self-row nor a
-// binding is stored as given, so the first bind of an unknown identity decides where it resolves.
+// the ephemerals are bound to that identity instead, and longTerm gets no self-row. If longTerm
+// is bound to an identity without a self-row, the ephemerals are bound to longTerm, which keeps
+// its existing row. An identity with neither a self-row nor a binding is stored as given, so the
+// first bind of an unknown identity decides where it resolves. It returns an error if
+// ephemerals holds more than BindingStoreMaxEphemerals identities; otherwise it does nothing if
+// ephemerals is empty or longTerm is nil.
 //
 // An ephemeral that has a self-row is a long-term identity, and binding it would redirect every
 // lookup of that identity to longTerm, so PutBindings writes no row for it and returns an error

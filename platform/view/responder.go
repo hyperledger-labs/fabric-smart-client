@@ -59,6 +59,7 @@ func AllowIdentities(ids ...Identity) ResponderAuthorizer {
 // bundled views do.
 type ProtocolView interface {
 	View
-	// Protocol returns the component and name of the protocol the view runs.
+	// Protocol returns the component and name of the protocol the view runs. Both must match
+	// [a-z0-9-]+; otherwise the view's sessions carry no protocol name.
 	Protocol() (component, name string)
 }

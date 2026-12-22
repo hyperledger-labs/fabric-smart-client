@@ -46,8 +46,11 @@ var ErrConfigFileNotFound = errors.New("could not find config file")
 
 var logger = logging.MustGetLogger()
 
-// Service reads FSC node configuration. Keys are matched case-insensitively, and
-// configured paths are resolved relative to the configuration file.
+// Service reads FSC node configuration. Keys are matched case-insensitively.
+// GetPath and TranslatePath resolve a relative path against the configuration
+// file's folder, or against the working directory for a Service from
+// [Service.ProvideFromRaw]; a file reference that UnmarshalKey reads is opened
+// relative to the working directory.
 type Service struct {
 	backend *koanf.Koanf
 

@@ -167,8 +167,9 @@ func (client *Client) SetServerRootCAs(serverRoots [][]byte) error {
 	return nil
 }
 
-// NewConnection returns a grpc.ClientConn for the target address. The server name used to
-// verify the hostname on the server's certificate comes from SecureOptions.ServerNameOverride.
+// NewConnection returns a grpc.ClientConn for the target address. The server name verified
+// in the server's certificate is SecureOptions.ServerNameOverride or, if that is empty, the
+// host of the target.
 //
 // The address is a gRPC target: without a resolver scheme it is a host:port that gRPC resolves
 // through DNS, and the connection's Target is the address unchanged. The connection starts

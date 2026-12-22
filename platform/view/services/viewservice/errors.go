@@ -17,7 +17,8 @@ var (
 	ErrViewNotFound = errors.New("view not found")
 	// ErrViewInstantiationFailed occurs when a view cannot be instantiated.
 	ErrViewInstantiationFailed = errors.New("failed instantiating view")
-	// ErrCommandHeaderInvalid occurs when a command header is invalid or missing required fields.
+	// ErrCommandHeaderInvalid occurs when a command header is invalid or missing required fields,
+	// or when the view service has already accepted the same command.
 	ErrCommandHeaderInvalid = errors.New("command header invalid")
 	// ErrCommandNotRecognized occurs when a command type is not recognized.
 	ErrCommandNotRecognized = errors.New("command type not recognized")

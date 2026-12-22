@@ -57,7 +57,8 @@ func AsInitiator() RunViewOption {
 	}
 }
 
-// WithViewCall sets the Call function to invoke. When specified, it overrides all options and arguments passing a view
+// WithViewCall makes RunView call f instead of the view's Call. The view may then be nil; the
+// other options still apply.
 func WithViewCall(f func(Context) (any, error)) RunViewOption {
 	return func(o *RunViewOptions) error {
 		o.Call = f
@@ -75,8 +76,8 @@ func WithSameContext() RunViewOption {
 
 // MutableContext models a mutable context
 type MutableContext interface {
-	// ResetSessions closes and forgets every session registered in this context, except the
-	// default session, which stays open
+	// ResetSessions closes and forgets every session registered in this context. The default
+	// session is forgotten too but stays open, so Session still returns it.
 	ResetSessions() error
 	// PutService registers a service in this context
 	PutService(v any) error
@@ -90,8 +91,11 @@ type MutableContext interface {
 type ServiceProvider interface {
 	// GetService returns a registered service that matches v: one assignable to the type of
 	// v, or to the interface v points to when v is a pointer to an interface, as with
-	// new(MyService). A reflect.Type v, such as reflect.TypeFor[MyService](), is matched as
-	// that type. It returns an error wrapping [ErrServiceNotFound] when no service matches.
+	// new(MyService). A struct type v also matches a registered pointer to that struct, and a
+	// pointer-to-struct v matches a registered struct value. A reflect.Type v, such as
+	// reflect.TypeFor[MyService](), is matched as that type. The service is returned as it was
+	// registered, so assert it to the registered type. It returns an error wrapping
+	// [ErrServiceNotFound] when no service matches.
 	GetService(v any) (any, error)
 }
 
@@ -115,8 +119,8 @@ type Context interface {
 	// Me returns the identity bound to this context
 	Me() Identity
 
-	// IsMe returns true if the passed identity is an alias
-	// of the identity bound to this context, false otherwise
+	// IsMe returns true if the passed identity is an identity the node has a signer for, false
+	// otherwise. Such an identity need not be related to Me.
 	IsMe(id Identity) bool
 
 	// Initiator returns the View that initiate a call
@@ -126,7 +130,8 @@ type Context interface {
 	// Sessions are cached by the caller view's type and the party, so a later call with the same
 	// type and party, from this view or a child view, returns the same session while it is open;
 	// a closed session is replaced by a new one.
-	// The session can be bound to other caller views by passing them as additional parameters.
+	// When GetSession opens a new session, it also caches it under the type of each view in
+	// boundToViews; when it returns a session already cached, it does not bind it to them.
 	GetSession(caller View, party Identity, boundToViews ...View) (Session, error)
 
 	// Session returns the session created to respond to a

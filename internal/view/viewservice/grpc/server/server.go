@@ -154,8 +154,9 @@ func (l limitedStream) RecvMsg(m any) error {
 }
 
 // ProcessCommand processes the passed command ensuring proper access control. A failure is
-// returned as an error response, except a view cancelled by the node's shutdown, which ends the
-// call with ErrAbortedByShutdown.
+// returned as an error response, except a busy server, a view cancelled by the node's
+// shutdown (ErrAbortedByShutdown), a panic outside the view and a response the server cannot
+// sign, which end the call with an error.
 func (s *Server) ProcessCommand(ctx context.Context, sc *viewservicepb.SignedCommand) (cr *viewservicepb.SignedCommandResponse, err error) {
 	defer func() {
 		if r := recover(); r != nil {

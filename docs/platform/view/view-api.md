@@ -110,9 +110,10 @@ helpers, and application-specific services.
 
 `Me()` returns the local identity bound to the current view context.
 
-`IsMe(id)` checks whether a given identity resolves to the local node. This is
-used when a protocol accepts multiple identities or aliases for the same node
-and needs to decide which branch to execute locally.
+`IsMe(id)` checks whether the node has a signer for a given identity. That
+covers every identity of the node, not only `Me()`. A protocol uses it when it
+accepts several identities for the same node and needs to decide which branch
+to execute locally.
 
 ### Initiator and execution role
 
@@ -197,16 +198,16 @@ round this way, in `runRound`.
 `GetSession(caller, party, boundToViews...)` returns a session to a remote party
 for the given caller view.
 
-The runtime caches sessions by caller view identifier and remote identity. If an
-open session already exists, it is reused. If not, the runtime resolves the
-target identity to an endpoint and opens a new session.
+The runtime caches sessions by the caller view's type and the remote identity.
+If an open session already exists, it is reused. If not, the runtime resolves
+the target identity to an endpoint and opens a new session.
 
 The `caller` argument is part of the session scope. If a new session must be
 created and `caller` is `nil`, the runtime returns an error.
 
-Additional views passed in `boundToViews` are registered as aliases for the same
-underlying session. This is useful when multiple protocol steps should share the
-same logical session.
+When `GetSession` opens a new session, it also registers it under the type of
+each view passed in `boundToViews`, so later protocol steps that ask for one of
+those views share the same session. A session it reuses is not bound to them.
 
 `Session()` returns the default responder session. This is only meaningful for
 responder-style execution. For an initiator context, it usually returns `nil`.
@@ -444,9 +445,10 @@ type SessionInfo struct {
 
 This metadata serves a different purpose than `Message`:
 
-- `Caller`: Authenticated remote identity.
-- `CallerViewID`: String identifier of the remote view that initiated the
-  session.
+- `Caller`: Authenticated identity of the remote peer, on a session the remote
+  peer opened. It is empty on a session this node opened and on a session
+  between views in one process.
+- `CallerViewID`: Identifier of a view at one end of the session, for logging.
 - `RemoteEndpoint` and `RemotePKID`: Transport-level routing and verification
   data for the remote peer.
 - `LocalPKID`: The public key identifier of the local node — the local-side
@@ -459,7 +461,8 @@ This metadata serves a different purpose than `Message`:
 The distinction between `Message.Caller` and `SessionInfo.Caller` is important:
 
 - `Message.Caller` identifies the remote view type.
-- `SessionInfo.Caller` identifies the remote node identity.
+- `SessionInfo.Caller` identifies the remote node, on a session the remote node
+  opened.
 
 ## Identity
 

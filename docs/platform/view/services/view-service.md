@@ -79,7 +79,7 @@ The `Context` provides the execution environment for views, implementing the
 **Identity & Session Management:**
 
 - `Me()`: Returns the local identity bound to this context
-- `IsMe(id)`: Checks if an identity is local to this node
+- `IsMe(id)`: Checks whether the node has a signer for an identity
 - `Session()`: Returns the default session (for responders)
 - `GetSession(caller, party)`: Gets or creates a session to a remote party
 

@@ -36,7 +36,7 @@ const (
 // ErrEpoch is wrapped by Accept for a peer whose framing epoch differs from FramingEpoch.
 var ErrEpoch = errors.New("framing epoch mismatch")
 
-// Local returns the preamble of this binary, with FSCComponents and the registered components.
+// Local returns the preamble of this binary, with the components Components returns.
 func Local() *preamblepb.Preamble { return build(Components()) }
 
 func build(cs []Component) *preamblepb.Preamble {
@@ -52,7 +52,8 @@ func build(cs []Component) *preamblepb.Preamble {
 	return p
 }
 
-// LocalBytes is Local encoded. It changes only when a component is registered.
+// LocalBytes is Local encoded. It changes only when the components change, through
+// RegisterComponent or SetComponents.
 func LocalBytes() []byte { return local.Load().raw }
 
 // Encode marshals p. It fails if the result would be refused by decode.

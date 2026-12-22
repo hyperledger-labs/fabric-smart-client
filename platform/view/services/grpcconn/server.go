@@ -5,7 +5,8 @@ SPDX-License-Identifier: Apache-2.0
 */
 
 // Package grpcconn builds the gRPC clients and servers of an FSC node: their configuration,
-// TLS credentials with certificate reloading, keepalive options and connection metrics.
+// TLS credentials with certificate reloading, keepalive options and a gauge of the served
+// certificate's expiry.
 // [SecureOptions] holds the TLS material of one listener or dialer as PEM contents.
 package grpcconn
 
