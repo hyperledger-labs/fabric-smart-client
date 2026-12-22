@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package iterators_test
 
 import (
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -58,9 +59,9 @@ func TestFilterEmptySource(t *testing.T) {
 	require.Empty(t, got)
 }
 
-// TestFilterLeadingRejectionsRecurse covers the recursive skip path: several
-// consecutive rejected elements must not lose the first accepted one.
-func TestFilterLeadingRejectionsRecurse(t *testing.T) {
+// TestFilterLeadingRejections checks that several consecutive rejected elements
+// do not lose the first accepted one.
+func TestFilterLeadingRejections(t *testing.T) {
 	t.Parallel()
 
 	it := iterators.Filter(iterators.Slice(ptrs(1, 1, 1, 1, 2)),
@@ -69,6 +70,30 @@ func TestFilterLeadingRejectionsRecurse(t *testing.T) {
 	got, err := iterators.ReadAllValues(it)
 	require.NoError(t, err)
 	require.Equal(t, []int{2}, got)
+}
+
+// TestFilterRejectionsKeepStackDepth checks that skipping rejected elements
+// does not grow the stack, so a long run of them cannot overflow it.
+func TestFilterRejectionsKeepStackDepth(t *testing.T) {
+	t.Parallel()
+
+	v := 1
+	src := make([]*int, 1000)
+	for i := range src {
+		src[i] = &v
+	}
+	var depths []int
+	pcs := make([]uintptr, 4096)
+	it := iterators.Filter(iterators.Slice(src), func(*int) bool {
+		depths = append(depths, runtime.Callers(0, pcs))
+		return false
+	})
+
+	got, err := it.Next()
+	require.NoError(t, err)
+	require.Nil(t, got)
+	require.Len(t, depths, len(src))
+	require.Equal(t, depths[0], depths[len(depths)-1])
 }
 
 func TestFilterPropagatesError(t *testing.T) {
