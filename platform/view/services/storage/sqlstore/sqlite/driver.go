@@ -71,14 +71,15 @@ func (d *Driver) NewAuditInfo(ctx context.Context, spec driver.StoreSpec) (drive
 	return NewPersistence(ctx, d.cp, d.dbProvider, spec.Persistence, idsqlite.NewAuditInfoStore, spec.Scope...)
 }
 
-// NewPersistence constructs a V backed by the sqlite persistence configured under name and
-// params under ctx: it resolves the connection options and the migrate options of the persistence and calls
-// NewPersistenceWithOpts. With skipCreateTable it runs no schema step and fails with migrate.ErrPending if
-// the store has steps pending.
+// NewPersistence constructs, under ctx, a V backed by the sqlite persistence
+// configured under name, with its tables named after params: it resolves the
+// connection options and the migrate options of the persistence and calls
+// NewPersistenceWithOpts. With skipCreateTable it runs no schema step and fails
+// with migrate.ErrPending if the store has steps pending.
 func NewPersistence[V sqlstore.DBObject](ctx context.Context, cfg *ConfigReader, dbProvider sqlstore.DBProvider[Opts], name driver.PersistenceName, constructor sqlstore.PersistenceConstructor[V], params ...string) (V, error) {
 	var zero V
 
-	o, err := cfg.GetOpts(name, params...)
+	o, err := cfg.GetOpts(name)
 	if err != nil {
 		return zero, err
 	}
@@ -89,7 +90,7 @@ func NewPersistence[V sqlstore.DBObject](ctx context.Context, cfg *ConfigReader,
 	if o.SkipCreateTable {
 		migrateOpts = append(migrateOpts, migrate.WithCheckOnly())
 	}
-	opts := o.Opts()
+	opts := o.Opts(params...)
 	return NewPersistenceWithOpts(ctx, dbProvider, opts, o.QueryTimeout, constructor, migrateOpts...)
 }
 

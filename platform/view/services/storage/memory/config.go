@@ -25,9 +25,8 @@ func Opts(params ...string) sqlite.Opts {
 	}
 }
 
-// Config returns the SQLite persistence configuration of the in-memory database
-// whose tables are named after params.
-func Config(params ...string) sqlite.Config {
+// Config returns the SQLite persistence configuration of the in-memory database.
+func Config() sqlite.Config {
 	return sqlite.Config{
 		DataSource:      "file::memory:?cache=shared",
 		SkipPragmas:     false,
@@ -36,6 +35,5 @@ func Config(params ...string) sqlite.Config {
 		MaxIdleTime:     new(sqlstore.DefaultMaxIdleTime),
 		SkipCreateTable: false,
 		TablePrefix:     "",
-		TableNameParams: params,
 	}
 }
