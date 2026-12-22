@@ -35,7 +35,8 @@ func WithContract(contract string) AddOutputOption {
 //
 // This hides the whole state. A single []byte field is hidden the same way by tagging
 // it state:"hash", independently of this option; [Namespace.AddOutput] returns an
-// error if that tag appears on a field of any other type.
+// error if that tag appears on a field of any other type, or on a field of a struct
+// nested in the state.
 func WithHashHiding() AddOutputOption {
 	return func(o *addOutputOptions) error {
 		o.hashHiding = true

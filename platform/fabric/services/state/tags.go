@@ -139,30 +139,97 @@ func (n *Namespace) storedMapping(ctx context.Context, namespace, key string, fr
 	return unmarshalMapping(meta[k])
 }
 
-// hashTaggedStruct returns the struct type v points to, if v is a pointer to a
-// struct with a field tagged state:"hash".
-func hashTaggedStruct(v any) (reflect.Type, bool) {
-	t := reflect.TypeOf(v)
-	if t == nil || t.Kind() != reflect.Pointer || t.Elem().Kind() != reflect.Struct {
-		return nil, false
+// hasHashTag reports whether t is a struct with a field tagged state:"hash".
+func hasHashTag(t reflect.Type) bool {
+	if t == nil || t.Kind() != reflect.Struct {
+		return false
 	}
-	t = t.Elem()
 	for field := range t.Fields() {
 		if field.Tag.Get("state") == "hash" {
-			return t, true
+			return true
 		}
 	}
-	return nil, false
+	return false
+}
+
+// nestedHashTag returns the name of a field tagged state:"hash" in a struct that t
+// contains, through fields, pointers, slices, arrays and map values, or "" if there
+// is none. The fields of t itself are not reported. Unexported and json-ignored
+// fields are checked too: JSON skips them, but the Bytes of a Serializable state
+// may not.
+// ponytail: walks static types only, so a struct held in an interface field is not
+// seen; walk values if such states turn up.
+func nestedHashTag(t reflect.Type) string {
+	seen := map[reflect.Type]bool{}
+	var walk func(reflect.Type) string
+	walk = func(t reflect.Type) string {
+		for t.Kind() == reflect.Pointer || t.Kind() == reflect.Slice || t.Kind() == reflect.Array || t.Kind() == reflect.Map {
+			t = t.Elem()
+		}
+		if t.Kind() != reflect.Struct || seen[t] {
+			return ""
+		}
+		seen[t] = true
+		for field := range t.Fields() {
+			if field.Tag.Get("state") == "hash" {
+				return t.String() + "." + field.Name
+			}
+			if name := walk(field.Type); name != "" {
+				return name
+			}
+		}
+		return ""
+	}
+	if t.Kind() != reflect.Struct {
+		return walk(t)
+	}
+	for field := range t.Fields() {
+		if name := walk(field.Type); name != "" {
+			return name
+		}
+	}
+	return ""
+}
+
+// asPointer returns source as a single pointer to its value, so that methods with
+// pointer receivers, such as Bytes, are found: a value is copied into a new
+// pointer, and a pointer to a pointer is followed down to the last non-nil one.
+func asPointer(source any) any {
+	v := reflect.ValueOf(source)
+	if !v.IsValid() {
+		return source
+	}
+	if v.Kind() != reflect.Pointer {
+		p := reflect.New(v.Type())
+		p.Elem().Set(v)
+		return p.Interface()
+	}
+	for v.Elem().Kind() == reflect.Pointer && !v.Elem().IsNil() {
+		v = v.Elem()
+	}
+	return v.Interface()
 }
 
 // marshalTags returns the state to encode in place of source and the preimages of
-// its hashed fields. A state with no state:"hash" field is returned as is; for one
-// with such fields, it returns a JSON copy of source with those fields replaced by
-// their hashes.
+// its hashed fields. A state with no state:"hash" field is returned as a single
+// pointer to it (see asPointer); for a struct with such fields, or a pointer to one
+// at any depth, it returns a pointer to a JSON copy of source with those fields
+// replaced by their hashes. Only the state's own exported fields can be hashed: it
+// returns an error if a struct nested in the state has a field tagged
+// state:"hash", which would be written in the clear.
 func (*Namespace) marshalTags(_ *fabric.RWSet, source any) (any, map[string][]byte, error) {
-	t, ok := hashTaggedStruct(source)
-	if !ok {
+	t := reflect.TypeOf(source)
+	for t != nil && t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if t == nil {
 		return source, map[string][]byte{}, nil
+	}
+	if name := nestedHashTag(t); name != "" {
+		return nil, nil, errors.Errorf("state:\"hash\" is supported only on the state's own fields, not on nested field [%s]", name)
+	}
+	if !hasHashTag(t) {
+		return asPointer(source), map[string][]byte{}, nil
 	}
 	// dest: source -> dest
 	dest := reflect.New(t).Interface()
@@ -184,6 +251,10 @@ func (*Namespace) marshalTags(_ *fabric.RWSet, source any) (any, map[string][]by
 			if tag == "hash" {
 				// todo: sample a nonce and add it to the transient
 				// replace the value with the hash
+				if !t.Field(i).IsExported() {
+					// JSON drops it from the copy, and reflect cannot set it.
+					return nil, nil, errors.Errorf("state:\"hash\" is not supported for unexported field [%s]", t.Field(i).Name)
+				}
 				field := v.Field(i)
 				switch field.Kind() {
 				case reflect.String:
@@ -216,15 +287,35 @@ func (*Namespace) marshalTags(_ *fabric.RWSet, source any) (any, map[string][]by
 }
 
 func (*Namespace) unmarshalTags(_ *fabric.RWSet, source any, mapping map[string][]byte) error {
-	t, ok := hashTaggedStruct(source)
-	if !ok {
+	// Only a pointer can receive the decoded fields.
+	v := reflect.ValueOf(source)
+	if v.Kind() != reflect.Pointer {
 		return nil
 	}
-	v := reflect.ValueOf(source).Elem()
+	for v.Kind() == reflect.Pointer {
+		if v.IsNil() {
+			return nil
+		}
+		v = v.Elem()
+	}
+	t := v.Type()
+	if !hasHashTag(t) {
+		return nil
+	}
 	for i := 0; i < t.NumField(); i++ {
 		tag, ok := t.Field(i).Tag.Lookup("state")
 		if ok {
 			if tag == "hash" {
+				// reflect cannot set an unexported field. As in the default case below:
+				// a preimage means it was hashed and cannot be restored, so fail closed;
+				// without one it was skipped by a release that did not hash it, so leave
+				// it, or that committed state would become unreadable.
+				if !t.Field(i).IsExported() {
+					if _, hashed := mapping[t.Field(i).Name]; hashed {
+						return errors.Errorf("state:\"hash\" is not supported for unexported field [%s]", t.Field(i).Name)
+					}
+					continue
+				}
 				// replace the value with the hash
 				field := v.Field(i)
 				switch field.Kind() {

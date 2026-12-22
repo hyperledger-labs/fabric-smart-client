@@ -179,9 +179,13 @@ func (n *Namespace) AddInputByLinearID(ctx context.Context, id string, state any
 }
 
 // AddOutput adds the passed state following the passed options.
-// This corresponds to a write entry in the RWSet. The state is encoded with Bytes if it
-// is [Serializable], and as JSON otherwise; a state with fields tagged state:"hash" is
-// encoded from a JSON copy whose hashed fields hold their hashes.
+// This corresponds to a write entry in the RWSet. The state, passed by value or behind
+// any number of pointers, is encoded with Bytes if a pointer to its value is
+// [Serializable], and as JSON otherwise. For a state with fields tagged state:"hash",
+// Bytes runs on a copy made through JSON, which keeps only the exported fields and
+// holds the hashes of the hashed ones. AddOutput returns an error if a struct nested in
+// the state, such as an embedded struct, has a field tagged state:"hash": only the
+// state's own exported fields can be hashed.
 func (n *Namespace) AddOutput(ctx context.Context, st any, opts ...AddOutputOption) error {
 	var err error
 	rwSet, err := n.tx.RWSet(ctx)

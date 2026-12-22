@@ -22,8 +22,10 @@ var ErrNotFound = errors.New("state not found")
 // Implemented by FSC only; methods may be added in minor releases.
 type Vault interface {
 	// GetState loads the state stored under key in namespace into the passed state reference,
-	// with SetFromBytes if it is a [State] and as JSON otherwise. It returns ErrNotFound when
-	// the key has no value.
+	// with SetFromBytes if it is a [State] and as JSON otherwise. It decodes the value as the
+	// ledger stores it and restores no preimage: a state written with [WithHashHiding] is
+	// stored as its digest, and fields tagged state:"hash" hold their hashes. It returns
+	// ErrNotFound when the key has no value.
 	GetState(ctx context.Context, namespace driver.Namespace, key driver.PKey, state any) error
 
 	// GetStateCertification returns a serialized transaction that reads and rewrites the value stored
