@@ -28,7 +28,8 @@ const preambleTimeout = 30 * time.Second
 // stream is shared by all sessions to the peer and either side may start one on it. libp2p has
 // authenticated the peer before the stream opens. The exchange ends at preambleTimeout or at
 // ctx's deadline, whichever comes first, and resets s when ctx is cancelled. refused reports
-// that the peer's frame arrived and preamble.Accept refused it.
+// that the peer's frame, or its length, arrived and was refused: too large, or refused by
+// preamble.Accept.
 func exchangePreamble(ctx context.Context, s network.Stream) (p *preamblepb.Preamble, refused bool, err error) {
 	deadline := time.Now().Add(preambleTimeout)
 	if d, ok := ctx.Deadline(); ok && d.Before(deadline) {

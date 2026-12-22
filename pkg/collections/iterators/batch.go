@@ -8,8 +8,10 @@ package iterators
 
 import "math"
 
-// Batch lazily batches the elements of an iterator into groups of {{batchSize}} sized batches
-// Each element of the output Iterator will now be a batch, i.e. a slice of the initial elements
+// Batch returns a lazy [Iterator] whose elements are slices of up to batchSize
+// consecutive elements of it; the last one may be shorter, and a batchSize of zero
+// puts every element into one batch. An error from it is returned in place of the
+// batch being collected. Closing the returned [Iterator] closes it.
 func Batch[V any](it Iterator[*V], batchSize uint32) Iterator[*[]*V] {
 	batchCap := batchSize
 	if batchSize == 0 {

@@ -393,7 +393,8 @@ SDK, in install order; each SDK runs its modules' phases in the order above.
 1. It calls `Drain(ctx)` on the `driver.Drainer` (`platform/view/driver`) in
    the node's registry, bounded by `fsc.shutdown.drainTimeout`. The view
    module registers the view manager,
-   which refuses new work and waits for running views.
+   which refuses new work and waits for running views; at the timeout it
+   cancels the views the node initiated that still run.
 2. It cancels the `ctx` passed to `Start`.
 3. It calls `Stop(ctx)` on every SDK in reverse install order, with one context
    that ends at `fsc.shutdown.teardownTimeout`.

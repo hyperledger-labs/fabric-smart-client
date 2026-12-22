@@ -6,7 +6,8 @@ SPDX-License-Identifier: Apache-2.0
 
 package iterators
 
-// ReadAllPointers reads all pointer elements of an Iterator and returns them
+// ReadAllPointers reads the elements of it up to the first nil, which marks its
+// end, and closes it. On an error it returns nil and the error.
 func ReadAllPointers[T any](it Iterator[*T]) ([]*T, error) {
 	defer it.Close()
 	items := make([]*T, 0)
@@ -19,8 +20,7 @@ func ReadAllPointers[T any](it Iterator[*T]) ([]*T, error) {
 	return items, nil
 }
 
-// ReadAllValues reads all pointer elements of an Iterator and returns the values
-// No nil elements are expected!
+// ReadAllValues is [ReadAllPointers] returning the values the elements point to.
 func ReadAllValues[T any](it Iterator[*T]) ([]T, error) {
 	defer it.Close()
 	items := make([]T, 0)
@@ -76,7 +76,9 @@ func Reduce[V, S any](it Iterator[*V], reducer Reducer[*V, S]) (S, error) {
 	}
 }
 
-// ForEach executes the given ConsumeFunc for each element of the Iterator
+// ForEach calls consume for each element of it, in order, up to the first nil, and
+// closes it. It stops at the first error, from it or from consume, and returns that
+// error.
 func ForEach[V any](it Iterator[*V], consume ConsumeFunc[*V]) error {
 	defer it.Close()
 	for {

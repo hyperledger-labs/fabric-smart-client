@@ -50,7 +50,8 @@ func Execute(n *node.Node, setup func() error) {
 }
 
 // Commands returns the `node` and `version` commands, to add to an application's own root
-// command; setup is as for Execute.
+// command; setup is as for Execute. To keep the exit codes of `node migrate` and
+// `node peers --check`, exit with [ExitCode] of the root command's error.
 func Commands(n *node.Node, setup func() error) []*cobra.Command {
 	return []*cobra.Command{nodeCmd(n, setup), versionCmd()}
 }

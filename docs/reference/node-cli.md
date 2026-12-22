@@ -170,7 +170,7 @@ Prepare the schema of every store the node uses and exit.
 **Usage:**
 
 ```bash
-./mynode node migrate             # run the pending schema steps up to the first contract step
+./mynode node migrate             # run the pending schema steps up to the first contract step (all on a new store)
 ./mynode node migrate --check     # run nothing; exit 10 and list the pending steps if there are any
 ./mynode node migrate --sql > fsc.sql  # run nothing; print the pending steps as a Postgres script
 ./mynode node migrate --contract  # also run contract steps, once no older binary opens the store
@@ -192,7 +192,8 @@ defined, fails the command. Run it before starting nodes that use
 [Schema migrations](../platform/view/services/schema-migrations.md).
 
 Without `--contract` the command, like a starting node, stops before a contract
-step and does not count it as pending. With `--contract` it runs contract steps.
+step and does not count it as pending, except on a new store, which runs them
+anyway. With `--contract` it runs contract steps.
 `--check --contract` counts them as pending, marks them `(contract)`, and exits
 12 if a binary that lacks one opens the store. `--forget-opener <fsc.id>`,
 repeatable, deletes that node's rows from each store's openers table before any
@@ -265,7 +266,7 @@ with `-tags pkcs11`. For a driver an application adds, the command exits 1.
 | Exit code | Meaning                                                                                         |
 | --------- | ----------------------------------------------------------------------------------------------- |
 | `0`       | every peer is compatible                                                                        |
-| `14`      | a peer's framing epoch differs, or a component's ranges do not overlap                          |
+| `14`      | a peer sent a preamble this binary refuses, or a component's ranges do not overlap              |
 | `1`       | a peer could not be reached, or the command could not run: configuration, identity or transport |
 | `2`       | invalid arguments, including a missing `--check`; nothing was dialed                            |
 
@@ -377,8 +378,8 @@ export FSCNODE_PROFILER=true
 ./mynode node start
 ```
 
-When enabled, the following profiling data files are written to the
-configuration directory:
+When enabled, the following profiling data files are written to the directory
+that `FSCNODE_CFG_PATH` names, or to the working directory when it is unset:
 
 - `cpu.pprof` - CPU profiling data
 - `mem-heap.pprof` - Memory heap profiling

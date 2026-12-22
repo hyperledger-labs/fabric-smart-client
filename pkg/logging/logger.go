@@ -302,8 +302,10 @@ func GetLogger(params ...string) (Logger, error) {
 
 // GetLoggerWithReplacements is for a package that wraps the pair MustGetLogger and
 // GetLogger with replacements of its own: its MustGetLogger calls its GetLogger, which
-// calls GetLoggerWithReplacements. The logger is named after the package of the caller
-// of that MustGetLogger, which is three frames above GetLoggerWithReplacements.
+// calls GetLoggerWithReplacements. Only replacements are applied to the name, not
+// the replacers registered with [RegisterReplacer]. The logger is named after the
+// package of the caller of that MustGetLogger, which is three frames above
+// GetLoggerWithReplacements.
 func GetLoggerWithReplacements(replacements map[string]string, params []string) (Logger, error) {
 	return newNamedLogger(replacements, params, callerOfEntryPoint+2)
 }
