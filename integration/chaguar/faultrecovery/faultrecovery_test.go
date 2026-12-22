@@ -415,9 +415,9 @@ var _ = Describe("Fault Recovery with Chaguar and two committers in one organiza
 
 		// The ledger API moves to the second committer too: LedgerOf succeeds only if
 		// GetBlockByTxID, GetTxByID, GetBlockchainInfo and GetBlockByNumber all answer while the
-		// first committer is down. BlockHasTx is not checked: a Chaguar envelope parsed from
-		// block data carries no txID, so it is false on Chaguar whichever committer answers.
+		// first committer is down.
 		ledger := ffaultrecovery.LedgerOf(s.II, "bob", txs[0].TxID, "unknown-tx")
+		Expect(ledger.BlockHasTx).To(BeTrue())
 		Expect(ledger.LedgerHeight).To(BeNumerically(">", ledger.BlockNumber))
 
 		committers.StartCommitter(faultrecovery.Org2Committer)

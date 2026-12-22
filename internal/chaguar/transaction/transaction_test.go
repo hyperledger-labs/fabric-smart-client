@@ -1981,6 +1981,7 @@ func TestTransactionEnvelope(t *testing.T) {
 		decoded := NewEmptyEnvelope()
 		require.NoError(t, decoded.FromBytes(raw))
 		require.True(t, proto.Equal(env.(*Envelope).Envelope(), decoded.Envelope()))
+		require.Equal(t, "tx1", decoded.TxID())
 	})
 
 	t.Run("wraps createSCEnvelope error", func(t *testing.T) {

@@ -42,13 +42,23 @@ func (e *Envelope) Bytes() ([]byte, error) {
 	return protoutil.Marshal(e.protoEnvelope)
 }
 
+// FromBytes sets the envelope to the serialized envelope raw, and its txID to the
+// one in the envelope's channel header. It fails if raw or its payload or channel
+// header does not unmarshal, and then leaves the envelope unchanged.
 func (e *Envelope) FromBytes(raw []byte) error {
-	var err error
-	e.protoEnvelope, err = protoutil.UnmarshalEnvelope(raw)
+	env, err := protoutil.UnmarshalEnvelope(raw)
 	if err != nil {
 		return err
 	}
-
+	payl, err := protoutil.UnmarshalPayload(env.Payload)
+	if err != nil {
+		return errors.Wrap(err, "failed to unmarshal payload")
+	}
+	chdr, err := protoutil.UnmarshalChannelHeader(payl.GetHeader().GetChannelHeader())
+	if err != nil {
+		return errors.Wrap(err, "failed to unmarshal channel header")
+	}
+	e.protoEnvelope, e.txID = env, chdr.TxId
 	return nil
 }
 
