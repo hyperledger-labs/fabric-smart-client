@@ -35,6 +35,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/chaguarpb"
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
@@ -2036,6 +2037,31 @@ func TestTransactionBytesCarryChannelKey(t *testing.T) {
 	raw, err := tx.Bytes()
 	require.NoError(t, err)
 	require.NotContains(t, string(raw), `"Key"`)
+}
+
+// TestFabricTransactionChannelKey checks that fabric.Transaction.ChannelKey sees the
+// channel key of a Chaguar transaction, propagates read errors, and returns nil for a
+// transaction bound to no channel.
+func TestFabricTransactionChannelKey(t *testing.T) {
+	t.Parallel()
+	key := &fdriver.ChannelKey{Platform: chaguarpb.Platform, Channel: "ch1", GenesisHash: []byte("genesis")}
+	ch := &fdrivermock.Channel{}
+	ch.ChannelKeyReturns(key, nil)
+
+	ftx := fabric.NewTransaction(nil, &Transaction{TTxID: "tx1", channel: ch})
+	got, err := ftx.ChannelKey(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, key, got)
+
+	wantErr := errors.New("ledger unavailable")
+	ch.ChannelKeyReturns(nil, wantErr)
+	got, err = ftx.ChannelKey(t.Context())
+	require.ErrorIs(t, err, wantErr)
+	require.Nil(t, got)
+
+	got, err = fabric.NewTransaction(nil, &Transaction{TTxID: "tx2"}).ChannelKey(t.Context())
+	require.NoError(t, err)
+	require.Nil(t, got)
 }
 
 // TestCancelledContextStopsEndorsementAndStoreTransient checks that the Chaguar transaction
