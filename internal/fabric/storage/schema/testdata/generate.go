@@ -7,15 +7,15 @@ SPDX-License-Identifier: Apache-2.0
 */
 
 // generate writes the storage fixtures of one FSC release: it opens every FSC
-// store type through that release's drivers, writes the rows in fixtureRows,
-// and saves the SQLite file and the Postgres layout and rows. generate.sh runs
-// it against the release; see README.md.
+// store type through that release's drivers, writes the rows in write into the
+// SQLite file in <output dir> and the Postgres database at <postgres dsn>.
+// generate.sh runs it under dump.go, which starts Postgres and dumps it; see
+// README.md.
 package main
 
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -23,7 +23,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	_ "github.com/jackc/pgx/v5/stdlib"
 	_ "modernc.org/sqlite"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore/postgres"
@@ -34,9 +33,7 @@ import (
 	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate/migratetest"
 	vpostgres "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres/postgrestest"
 	vsqlite "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
 )
@@ -50,10 +47,10 @@ const network, channel = "net", "ch"
 var vaultKeys = []string{"plain", "\x00Token\x00alice\x00", "end" + string(utf8.MaxRune)}
 
 func main() {
-	if len(os.Args) != 2 {
-		fail(errors.New("usage: generate <output dir>"))
+	if len(os.Args) != 3 {
+		fail(errors.New("usage: generate <output dir> <postgres dsn>"))
 	}
-	out := os.Args[1]
+	out, ds := os.Args[1], os.Args[2]
 	ctx := context.Background()
 
 	sqlitePath := filepath.Join(out, "fsc.sqlite")
@@ -97,9 +94,6 @@ func main() {
 	}
 	fail(db.Close())
 
-	terminate, ds, err := postgrestest.StartPostgres(ctx, postgrestest.ConfigFromEnv(), nil)
-	fail(err)
-	defer terminate()
 	pcp := vpostgres.NewConfigReader(storagetest.Persistences(vpostgres.Config{DataSource: ds}))
 	pdbp := vpostgres.NewDBProvider()
 	fail(write(ctx,
@@ -130,13 +124,6 @@ func main() {
 			s.vault, err = vpostgres.NewPersistence(ctx, pcp, pdbp, "", postgres.NewVaultStore, network, channel)
 			return s, err
 		}))
-	pg, err := sql.Open("pgx", ds)
-	fail(err)
-	dump, err := migratetest.DumpPostgres(ctx, pg)
-	fail(err)
-	raw, err := json.MarshalIndent(dump, "", "  ")
-	fail(err)
-	fail(os.WriteFile(filepath.Join(out, "fsc.postgres.json"), append(raw, '\n'), 0o644))
 }
 
 // stores holds one store of every FSC store type.

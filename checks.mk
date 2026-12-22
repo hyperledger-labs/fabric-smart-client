@@ -5,13 +5,14 @@ checks: lint go-fix docs-links license-headers fixture-generator ## Run all code
 # Fixture generator
 #########################
 
-# generate.go has `//go:build ignore`, so go build ./..., go vet, the linters and
-# the tests all skip it; it compiles only when a release PR runs generate.sh
-# --local. Building it here catches a broken generator before that.
+# generate.go and dump.go have `//go:build ignore`, so go build ./..., go vet, the
+# linters and the tests all skip them; they compile only when a release PR runs
+# generate.sh --local. Building them here catches a broken generator before that.
 .PHONY: fixture-generator
 fixture-generator: ## Check that the storage fixture generator compiles
 	@echo "Checking the storage fixture generator..."
 	@go build -o /dev/null ./internal/fabric/storage/schema/testdata/generate.go
+	@go build -o /dev/null ./internal/fabric/storage/schema/testdata/dump.go
 
 #########################
 # License headers

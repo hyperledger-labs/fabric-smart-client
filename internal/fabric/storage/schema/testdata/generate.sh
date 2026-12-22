@@ -54,13 +54,18 @@ before_v032() {
 }
 
 if $local; then
-  (cd "$root" && go run "./$rel/generate.go" "$out")
+  (cd "$root" && go run "./$rel/dump.go" "$out" "$root" go run "./$rel/generate.go" "$out")
 elif ! before_v032; then
   worktree="$work/fsc"
   git -C "$root" worktree add --quiet --detach "$worktree" "$version"
   # ponytail: assumes the tag keeps this script's directory ($rel); a later move of
   # testdata/ needs a per-release path here.
-  (cd "$worktree" && go run "./$rel/generate.go" "$out")
+  if [[ -f "$worktree/$rel/dump.go" ]]; then
+    (cd "$root" && go run "./$rel/dump.go" "$out" "$worktree" go run "./$rel/generate.go" "$out")
+  else
+    # Releases v0.32.0..v0.33.0 predate the writer/dumper split and carry their own dump code.
+    (cd "$worktree" && go run "./$rel/generate.go" "$out")
+  fi
 else
   old=platform/fabric/services/db/driver/sql/testdata/generate.go
   git -C "$root" show "$version:$old" > "$work/main.go" 2>/dev/null ||
