@@ -16,7 +16,6 @@ import (
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/transaction"
 	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 )
 
 func createValidProposalResponse(tb testing.TB) *pb.ProposalResponse { //nolint:unparam
@@ -170,33 +169,6 @@ func TestProposalResponseNilEndorsementAndResponse(t *testing.T) {
 type contextError string
 
 func (e contextError) Error() string { return string(e) }
-
-func TestProposalResponse_Endorses(t *testing.T) {
-	t.Parallel()
-
-	raw := createValidProposalResponse(t)
-	prp := &pb.ProposalResponsePayload{
-		ProposalHash: []byte("hash-tx1"),
-		Extension:    mustMarshal(t, &pb.ChaincodeAction{Results: []byte("rwset")}),
-	}
-	raw.Payload = mustMarshal(t, prp)
-	pr, err := transaction.NewProposalResponseFromResponse(raw)
-	require.NoError(t, err)
-
-	sp1 := &fdrivermock.SignedProposal{}
-	sp1.ProposalHashReturns([]byte("hash-tx1"))
-	tx1 := &fdrivermock.Transaction{}
-	tx1.SignedProposalReturns(sp1)
-	require.NoError(t, pr.Endorses(tx1))
-	require.NoError(t, fabric.NewProposalResponse(pr).Endorses(fabric.NewTransaction(nil, tx1)))
-
-	sp2 := &fdrivermock.SignedProposal{}
-	sp2.ProposalHashReturns([]byte("hash-tx2"))
-	tx2 := &fdrivermock.Transaction{}
-	tx2.SignedProposalReturns(sp2)
-	require.ErrorContains(t, pr.Endorses(tx2), "does not endorse the signed proposal")
-	require.ErrorContains(t, fabric.NewProposalResponse(pr).Endorses(fabric.NewTransaction(nil, tx2)), "does not endorse the signed proposal")
-}
 
 func TestNewProposalResponseFromResponse_EmptyPayloadFields(t *testing.T) {
 	t.Parallel()

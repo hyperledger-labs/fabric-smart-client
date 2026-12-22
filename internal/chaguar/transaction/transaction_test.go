@@ -390,11 +390,9 @@ func TestAppendProposalResponseChecksTxID(t *testing.T) {
 	require.NoError(t, err)
 
 	tx := &Transaction{TTxID: "tx1"}
-	require.ErrorContains(t, forTx2.Endorses(tx), "does not endorse transaction [tx1]")
 	require.ErrorContains(t, tx.AppendProposalResponse(forTx2), "does not endorse transaction [tx1]")
 	require.Empty(t, tx.TProposalResponses)
 
-	require.NoError(t, forTx1.Endorses(tx))
 	require.NoError(t, tx.AppendProposalResponse(forTx1))
 	require.Len(t, tx.TProposalResponses, 1)
 }

@@ -188,8 +188,8 @@ func (t *Transaction) SetFromBytes(raw []byte) error {
 			return errors.Wrap(err, "unpacking proposal")
 		}
 		for _, r := range t.TProposalResponses {
-			if string(r.GetResponse().GetPayload()) != up.TxID() {
-				return errors.Errorf("proposal response does not endorse transaction [%s]", up.TxID())
+			if err := endorsesTx(r, up.TxID()); err != nil {
+				return err
 			}
 		}
 		t.TTxID = up.TxID()
@@ -520,8 +520,10 @@ func (t *Transaction) AppendProposalResponse(response driver.ProposalResponse) e
 	if !ok {
 		return errors.Errorf("wrong proposal response type: %T", response)
 	}
-	if err := resp.Endorses(t); err != nil {
-		return err
+	if id := t.ID(); id != "" {
+		if err := endorsesTx(resp.PR(), id); err != nil {
+			return err
+		}
 	}
 
 	return t.recordProposalResponse(resp.PR())

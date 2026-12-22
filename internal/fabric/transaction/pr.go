@@ -103,18 +103,14 @@ func (p *ProposalResponse) VerifyEndorsement(provider driver.VerifierProvider) e
 	return v.Verify(append(p.Payload(), endorser...), p.EndorserSignature())
 }
 
-// Endorses reports whether p endorses tx: when tx carries a signed proposal, p's
-// proposal hash must match it.
-func (p *ProposalResponse) Endorses(tx driver.Transaction) error {
-	sp := tx.SignedProposal()
-	if sp == nil {
-		return nil
-	}
-	prp, err := protoutil.UnmarshalProposalResponsePayload(p.pr.Payload)
+// endorsesProposal returns nil if r endorses the proposal whose hash is
+// proposalHash, and an error otherwise.
+func endorsesProposal(r *pb.ProposalResponse, proposalHash []byte) error {
+	prp, err := protoutil.UnmarshalProposalResponsePayload(r.GetPayload())
 	if err != nil {
 		return errors.Wrap(err, "failed unpacking proposal response")
 	}
-	if !bytes.Equal(prp.ProposalHash, sp.ProposalHash()) {
+	if !bytes.Equal(prp.ProposalHash, proposalHash) {
 		return errors.New("proposal response does not endorse the signed proposal")
 	}
 	return nil

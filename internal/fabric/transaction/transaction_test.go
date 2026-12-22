@@ -737,6 +737,47 @@ func TestTransaction_AppendProposalResponseNilEndorsement(t *testing.T) {
 	}
 }
 
+// TestTransaction_AppendProposalResponseChecksProposalHash verifies that
+// AppendProposalResponse rejects a response whose proposal hash is not the hash
+// of the transaction's signed proposal.
+func TestTransaction_AppendProposalResponseChecksProposalHash(t *testing.T) {
+	t.Parallel()
+	mockChannelProvider := &mock.ChannelProvider{}
+	mockSigService := &vmock.SigService{}
+	mockSigner := &vmock.Signer{}
+	mockChannelProvider.ChannelReturns(&fdrivermock.Channel{}, nil)
+	mockSigService.GetSignerReturns(mockSigner, nil)
+	mockSigner.SignReturns([]byte("signature"), nil)
+
+	factory := transaction.NewEndorserTransactionFactory("network", mockChannelProvider, mockSigService)
+	tx, err := factory.NewTransaction(t.Context(), driver.TransactionSpec{Channel: "channel", Nonce: []byte("nonce"), Creator: []byte("creator"), TxID: "txid"})
+	require.NoError(t, err)
+	tx.SetProposal(driver.ProposalSpec{Chaincode: "chaincode", Version: "1.0", Function: "function"})
+	require.NoError(t, tx.EndorseProposal(t.Context()))
+	require.NotNil(t, tx.SignedProposal())
+
+	responseFor := func(proposalHash []byte) driver.ProposalResponse {
+		raw := createValidProposalResponse(t)
+		raw.Payload = mustMarshal(t, &pb.ProposalResponsePayload{
+			ProposalHash: proposalHash,
+			Extension:    mustMarshal(t, &pb.ChaincodeAction{Results: []byte("rwset")}),
+		})
+		pr, err := transaction.NewProposalResponseFromResponse(raw)
+		require.NoError(t, err)
+		return pr
+	}
+
+	require.ErrorContains(t, tx.AppendProposalResponse(responseFor([]byte("other-proposal"))), "does not endorse the signed proposal")
+	responses, err := tx.ProposalResponses()
+	require.NoError(t, err)
+	require.Empty(t, responses)
+
+	require.NoError(t, tx.AppendProposalResponse(responseFor(tx.SignedProposal().ProposalHash())))
+	responses, err = tx.ProposalResponses()
+	require.NoError(t, err)
+	require.Len(t, responses, 1)
+}
+
 func TestTransaction_EndorseWithIdentityErrors(t *testing.T) {
 	t.Parallel()
 	mockChannelProvider := &mock.ChannelProvider{}

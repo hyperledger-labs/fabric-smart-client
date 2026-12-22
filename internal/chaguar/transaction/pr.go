@@ -79,14 +79,11 @@ func (p *ProposalResponse) Bytes() ([]byte, error) {
 	return raw, nil
 }
 
-// Endorses reports whether p endorses tx: when tx has a non-empty ID, p's
-// Response.Payload must match it.
-func (p *ProposalResponse) Endorses(tx driver.Transaction) error {
-	if tx.ID() == "" {
-		return nil
-	}
-	if string(p.pr.GetResponse().GetPayload()) != tx.ID() {
-		return errors.Errorf("proposal response does not endorse transaction [%s]", tx.ID())
+// endorsesTx returns nil if r endorses the transaction with ID txID, that is,
+// if r's Response.Payload is txID, and an error otherwise.
+func endorsesTx(r *pb.ProposalResponse, txID string) error {
+	if string(r.GetResponse().GetPayload()) != txID {
+		return errors.Errorf("proposal response does not endorse transaction [%s]", txID)
 	}
 	return nil
 }

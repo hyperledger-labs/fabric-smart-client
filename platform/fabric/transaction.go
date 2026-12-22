@@ -153,19 +153,6 @@ func (r *ProposalResponse) VerifyEndorsement(provider driver.VerifierProvider) e
 	return r.pr.VerifyEndorsement(provider)
 }
 
-// Endorses reports whether r endorses tx. On Fabric it checks that r's proposal hash
-// matches tx's signed proposal; on Chaguar it checks that r's Response.Payload matches
-// tx's ID. It returns nil if the driver's proposal response does not implement the check.
-func (r *ProposalResponse) Endorses(tx *Transaction) error {
-	checker, ok := r.pr.(interface {
-		Endorses(driver.Transaction) error
-	})
-	if !ok || tx == nil {
-		return nil
-	}
-	return checker.Endorses(tx.tx)
-}
-
 // Proposal is the proposal of a [Transaction].
 type Proposal struct {
 	p driver.Proposal
@@ -387,7 +374,8 @@ func (t *Transaction) EndorseProposalResponseWithIdentity(ctx context.Context, i
 }
 
 // AppendProposalResponse adds response unless the transaction already has one of the same
-// endorser.
+// endorser. It returns an error if response endorses another transaction; see
+// [driver.Transaction.AppendProposalResponse].
 func (t *Transaction) AppendProposalResponse(response *ProposalResponse) error {
 	return t.tx.AppendProposalResponse(response.pr)
 }
