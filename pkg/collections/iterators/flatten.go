@@ -16,9 +16,10 @@ import (
 // slices that transformer derives from the elements of iterator. Closing the
 // returned [Iterator] closes iterator.
 //
-// transformer must not return an empty slice for any but the last element: an
-// empty slice ends the iteration, so the elements after it are never yielded.
-// Remove such elements from iterator first, for example with [Filter].
+// The iteration ends at the first zero value of A that iterator returns, so a
+// zero element, such as a 0 or a nil pointer, ends it too. An element for
+// which transformer returns an empty slice contributes no elements. Once
+// exhausted, Next returns nil and a nil error.
 func FlattenValues[A, B any](iterator Iterator[A], transformer Transformer[A, []B]) Iterator[*B] {
 	return &flattenedValues[A, B]{Iterator: iterator, transformer: transformer, remaining: []B{}}
 }
@@ -36,26 +37,23 @@ func (it *flattenedValues[A, B]) Next() (*B, error) {
 		it.remaining = it.remaining[1:]
 		return &n, nil
 	}
-	next, err := it.Iterator.Next()
-	if err != nil {
-		return nil, errors.Wrap(err, "failed fetching")
+	for {
+		next, err := it.Iterator.Next()
+		if err != nil {
+			return nil, errors.Wrap(err, "failed fetching")
+		}
+		// Taking the address keeps a nil interface value from reaching
+		// reflect.ValueOf as an invalid Value.
+		if reflect.ValueOf(&next).Elem().IsZero() {
+			return nil, nil
+		}
+		transformed, err := it.transformer(next)
+		if err != nil {
+			return nil, errors.Wrap(err, "failed transforming")
+		}
+		if len(transformed) > 0 {
+			it.remaining = transformed[1:]
+			return &transformed[0], nil
+		}
 	}
-	if isNil(next) {
-		return nil, nil
-	}
-	transformed, err := it.transformer(next)
-	if err != nil {
-		return nil, errors.Wrap(err, "failed transforming")
-	}
-	if len(transformed) == 0 {
-		return nil, nil
-	}
-	it.remaining = transformed[1:]
-	return &transformed[0], nil
-}
-
-func isNil[T any](value T) bool {
-	// Use reflection to check if the value is nil
-	v := reflect.ValueOf(value)
-	return (v.Kind() == reflect.Pointer || v.Kind() == reflect.Slice || v.Kind() == reflect.Map || v.Kind() == reflect.Chan || v.Kind() == reflect.Func || v.Kind() == reflect.Interface) && v.IsNil()
 }
