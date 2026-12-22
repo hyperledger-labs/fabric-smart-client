@@ -104,6 +104,34 @@ func TestService_BeforeStart(t *testing.T) {
 	})
 }
 
+func TestService_InitErrorCarriesCause(t *testing.T) {
+	t.Parallel()
+
+	wantErr := errors.New("ML-DSA identity keys require the websocket host")
+	svc, hf := newTestService(t)
+	hf.hostToReturn = nil
+	hf.errToReturn = wantErr
+	svc.ctx = t.Context()
+
+	msg := &view.Message{SessionID: "resp"}
+
+	_, err := svc.MasterSession()
+	require.ErrorIs(t, err, ErrNotInitialized)
+	require.ErrorIs(t, err, wantErr)
+
+	_, err = svc.NewResponderSession(view.Identity("caller"), msg)
+	require.ErrorIs(t, err, ErrNotInitialized)
+	require.ErrorIs(t, err, wantErr)
+
+	_, err = svc.NewSession("caller", "c", "e", []byte("p"))
+	require.ErrorIs(t, err, ErrNotInitialized)
+	require.ErrorIs(t, err, wantErr)
+
+	err = svc.ReplyError(t.Context(), msg, []byte("err"))
+	require.ErrorIs(t, err, ErrNotInitialized)
+	require.ErrorIs(t, err, wantErr)
+}
+
 func TestService_AfterStart(t *testing.T) {
 	t.Parallel()
 
