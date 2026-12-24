@@ -86,10 +86,14 @@ type storeOpenerSDK struct {
 	n       *Node
 	skipped []bool
 	err     error
+	panic   bool
 }
 
 func (s *storeOpenerSDK) Install(context.Context) error {
 	return s.n.RegisterService(storeOpenerFunc(func(context.Context) error {
+		if s.panic {
+			panic("open stores")
+		}
 		var opts struct{ SkipCreateTable bool }
 		if err := s.n.config.(*config.Service).UnmarshalKey("fsc.persistences.mydb.opts", &opts); err != nil {
 			return err
@@ -148,6 +152,30 @@ func (s *failingInstallSDK) Install(ctx context.Context) error {
 		return err
 	}
 	return s.err
+}
+
+// A panic in an SDK's Install or in the StoreOpener fails Migrate with an error
+// instead of crashing the process.
+func TestNode_Migrate_PanicRecovery(t *testing.T) {
+	t.Parallel()
+	n, err := New(filepath.Join("..", "platform", "view", "services", "config", "testdata"))
+	require.NoError(t, err)
+	require.NoError(t, n.InstallSDK(&panicSDK{}))
+	require.ErrorContains(t, n.Migrate(t.Context()), "migrate triggered panic: test panic")
+
+	n, err = New(filepath.Join("..", "platform", "view", "services", "config", "testdata"))
+	require.NoError(t, err)
+	require.NoError(t, n.InstallSDK(&storeOpenerSDK{n: n, panic: true}))
+	require.ErrorContains(t, n.Migrate(t.Context()), "migrate triggered panic: open stores")
+
+	// A check-only run keeps the install error next to the opener's panic.
+	n, err = New(filepath.Join("..", "platform", "view", "services", "config", "testdata"))
+	require.NoError(t, err)
+	installErr := errors.New("kvs pending")
+	require.NoError(t, n.InstallSDK(&failingInstallSDK{storeOpenerSDK{n: n, panic: true}, installErr}))
+	err = n.Migrate(t.Context(), migrate.WithCheckOnly())
+	require.ErrorIs(t, err, installErr)
+	require.ErrorContains(t, err, "migrate triggered panic: open stores")
 }
 
 func TestNode_Migrate_NoStoreOpener(t *testing.T) {
