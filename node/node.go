@@ -226,6 +226,8 @@ func (n *Node) Start(ctx context.Context) (err error) {
 //
 // Migrate fails on a node that was installed or migrated, and a migrated node
 // cannot be installed or started: build a new node to start after Migrate.
+//
+// Migrate calls on different nodes in one process run one after the other.
 func (n *Node) Migrate(ctx context.Context, opts ...migrate.Option) (err error) {
 	if n.configErr != nil {
 		return n.configErr

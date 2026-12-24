@@ -302,27 +302,36 @@ type options struct {
 type Option func(*options) error
 
 // processOptions apply before the options of every Migrate call; see
-// SetProcessOptions.
+// SetProcessOptions. processOptionsCallMu serializes SetProcessOptions callers
+// until restore runs; processOptionsMu guards reads and writes of processOptions.
 var (
-	processOptionsMu sync.Mutex
-	processOptions   []Option
+	processOptionsCallMu sync.Mutex
+	processOptionsMu     sync.Mutex
+	processOptions       []Option
 )
 
 // SetProcessOptions makes every Migrate call of this process apply opts before
-// its own options, until restore is called. It exists for node.Node.Migrate,
-// which passes its options to the stores that the SDKs open in their Init while
-// it runs; a long-running node must not call it, since it affects every store
-// the process opens meanwhile.
+// its own options, until restore is called. A call blocks until the restore of
+// the previous call has run, so concurrent callers run one after the other and
+// never see each other's options. The caller must call restore, for example
+// with defer: until it does, every later call blocks, and a nested call on the
+// same goroutine deadlocks. Calling restore more than once is a no-op.
+//
+// It exists for node.Node.Migrate, which passes its options to the stores that
+// the SDKs open in their Init while it runs; a long-running node must not call
+// it, since it affects every store the process opens meanwhile.
 func SetProcessOptions(opts ...Option) (restore func()) {
+	processOptionsCallMu.Lock()
 	processOptionsMu.Lock()
-	defer processOptionsMu.Unlock()
 	old := processOptions
 	processOptions = opts
-	return func() {
+	processOptionsMu.Unlock()
+	return sync.OnceFunc(func() {
 		processOptionsMu.Lock()
-		defer processOptionsMu.Unlock()
 		processOptions = old
-	}
+		processOptionsMu.Unlock()
+		processOptionsCallMu.Unlock()
+	})
 }
 
 func newOptions(opts []Option) (options, error) {
