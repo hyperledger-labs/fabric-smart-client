@@ -8,7 +8,6 @@ package comm
 
 import (
 	"context"
-	"fmt"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -99,14 +98,14 @@ func (s *Service) Stop(ctx context.Context) error {
 
 func (s *Service) MasterSession() (view.Session, error) {
 	if err := s.init(); err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrNotInitialized, err)
+		return nil, errors.Join(ErrNotInitialized, err)
 	}
 	return s.Node.MasterSession()
 }
 
 func (s *Service) NewResponderSession(caller []byte, msg *view.Message) (view.Session, error) {
 	if err := s.init(); err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrNotInitialized, err)
+		return nil, errors.Join(ErrNotInitialized, err)
 	}
 
 	return s.Node.NewResponderSession(
@@ -124,14 +123,14 @@ func (s *Service) NewResponderSession(caller []byte, msg *view.Message) (view.Se
 // P2PNode.ReplyError.
 func (s *Service) ReplyError(ctx context.Context, msg *view.Message, payload []byte) error {
 	if err := s.init(); err != nil {
-		return fmt.Errorf("%w: %w", ErrNotInitialized, err)
+		return errors.Join(ErrNotInitialized, err)
 	}
 	return s.Node.ReplyError(ctx, msg.SessionID, msg.ContextID, msg.FromEndpoint, msg.FromPKID, payload)
 }
 
 func (s *Service) NewSession(caller, contextID, endpoint string, pkid []byte) (view.Session, error) {
 	if err := s.init(); err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrNotInitialized, err)
+		return nil, errors.Join(ErrNotInitialized, err)
 	}
 
 	return s.Node.NewSession(caller, contextID, endpoint, pkid)

@@ -78,23 +78,33 @@ func TestService_BeforeStart(t *testing.T) {
 
 	svc, _ := newTestService(t)
 
-	t.Run("MasterSession returns ErrNotInitialized", func(t *testing.T) {
+	t.Run("MasterSession returns ErrNotInitialized and ErrNotStarted", func(t *testing.T) {
 		t.Parallel()
 		_, err := svc.MasterSession()
 		require.ErrorIs(t, err, ErrNotInitialized)
+		require.ErrorIs(t, err, ErrNotStarted)
 	})
 
-	t.Run("NewSession returns ErrNotInitialized", func(t *testing.T) {
+	t.Run("NewSession returns ErrNotInitialized and ErrNotStarted", func(t *testing.T) {
 		t.Parallel()
 		_, err := svc.NewSession("caller", "c", "e", []byte("p"))
 		require.ErrorIs(t, err, ErrNotInitialized)
+		require.ErrorIs(t, err, ErrNotStarted)
 	})
 
-	t.Run("NewResponderSession returns ErrNotInitialized", func(t *testing.T) {
+	t.Run("NewResponderSession returns ErrNotInitialized and ErrNotStarted", func(t *testing.T) {
 		t.Parallel()
 		msg := &view.Message{SessionID: "resp"}
 		_, err := svc.NewResponderSession(view.Identity("caller"), msg)
 		require.ErrorIs(t, err, ErrNotInitialized)
+		require.ErrorIs(t, err, ErrNotStarted)
+	})
+
+	t.Run("ReplyError returns ErrNotInitialized and ErrNotStarted", func(t *testing.T) {
+		t.Parallel()
+		err := svc.ReplyError(t.Context(), &view.Message{SessionID: "resp"}, []byte("err"))
+		require.ErrorIs(t, err, ErrNotInitialized)
+		require.ErrorIs(t, err, ErrNotStarted)
 	})
 
 	t.Run("Stop is a no-op", func(t *testing.T) {
