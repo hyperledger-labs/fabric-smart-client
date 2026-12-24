@@ -311,28 +311,27 @@ var (
 )
 
 // SetProcessOptions makes every Migrate call of this process apply opts before
-// its own options, until restore is called. It holds a process-wide lock until
-// restore runs, so concurrent callers (and concurrent node.Node.Migrate calls
-// in one process) run one after the other and never see each other's options.
-// Calling restore more than once is a no-op. It exists for node.Node.Migrate,
-// which passes its options to the stores that the SDKs open in their Init while
-// it runs; a long-running node must not call it, since it affects every store
-// the process opens meanwhile.
+// its own options, until restore is called. A call blocks until the restore of
+// the previous call has run, so concurrent callers run one after the other and
+// never see each other's options. The caller must call restore, for example
+// with defer: until it does, every later call blocks, and a nested call on the
+// same goroutine deadlocks. Calling restore more than once is a no-op.
+//
+// It exists for node.Node.Migrate, which passes its options to the stores that
+// the SDKs open in their Init while it runs; a long-running node must not call
+// it, since it affects every store the process opens meanwhile.
 func SetProcessOptions(opts ...Option) (restore func()) {
 	processOptionsCallMu.Lock()
 	processOptionsMu.Lock()
 	old := processOptions
 	processOptions = opts
 	processOptionsMu.Unlock()
-	var once sync.Once
-	return func() {
-		once.Do(func() {
-			processOptionsMu.Lock()
-			processOptions = old
-			processOptionsMu.Unlock()
-			processOptionsCallMu.Unlock()
-		})
-	}
+	return sync.OnceFunc(func() {
+		processOptionsMu.Lock()
+		processOptions = old
+		processOptionsMu.Unlock()
+		processOptionsCallMu.Unlock()
+	})
 }
 
 func newOptions(opts []Option) (options, error) {

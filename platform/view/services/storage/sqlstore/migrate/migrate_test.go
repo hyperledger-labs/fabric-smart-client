@@ -1260,11 +1260,12 @@ func TestFailingOption(t *testing.T) {
 	require.Zero(t, plain.calls)
 }
 
-// TestSetProcessOptionsSerializes checks that concurrent SetProcessOptions calls run one
-// after the other, that calling restore more than once is a no-op, and that no options
-// remain set after both restore.
+// TestSetProcessOptionsSerializes checks that concurrent SetProcessOptions calls
+// run one after the other, that calling restore more than once is a no-op, and
+// that no options remain set after both have restored.
 func TestSetProcessOptionsSerializes(t *testing.T) { //nolint:paralleltest // mutates process-wide migrate options
 	r1 := migrate.SetProcessOptions(migrate.WithCheckOnly())
+	t.Cleanup(r1) // releases the lock if the test fails before r1 below
 
 	acquired := make(chan struct{})
 	done := make(chan struct{})

@@ -100,7 +100,8 @@ before the SDKs had stopped, an error that wraps the context's error.
 `n.Migrate(ctx, opts...)` does what `node migrate` does, with
 `migrate.WithCheckOnly()`, `migrate.WithContract()`,
 `migrate.WithForgetOpeners(...)` and `migrate.WithSQLOutput(w)` in place of
-`--check`, `--contract`, `--forget-opener` and `--sql`.
+`--check`, `--contract`, `--forget-opener` and `--sql`. `Migrate` calls on
+different nodes in one process run one after the other.
 
 ## Commands
 
