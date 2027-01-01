@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"go.opentelemetry.io/otel/trace"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -85,7 +86,8 @@ func NewClient(config *Config, signer view.SerializableSigner, tracerProvider tr
 }
 
 // CallView calls view fid with input and returns its result. ctx bounds the call, dialing
-// included; once it ends, CallView returns its error.
+// included; once it ends, CallView returns an error that wraps the error of ctx and carries its
+// gRPC status, whatever the transport (see [Transport]).
 //
 // The client sends the call once and never retries it, because views are not
 // idempotent. If the client cannot connect to the node, the call fails before
@@ -115,7 +117,7 @@ func (s *Client) CallView(ctx context.Context, fid string, input []byte) (any, e
 
 // StreamCallView calls view fid with input and returns a stream to communicate with it.
 // ctx bounds the whole stream, not only its opening: once ctx ends, every Send, Recv and
-// Result of the stream fails, so keep ctx alive until Result returns.
+// Result of the stream fails as CallView does, so keep ctx alive until Result returns.
 //
 // The client sends the call once and never retries it, as CallView does.
 func (s *Client) StreamCallView(ctx context.Context, fid string, input []byte) (*Stream, error) {
@@ -192,11 +194,27 @@ func (s *Client) streamCommand(ctx context.Context, sc *viewservicepb.SignedComm
 		return nil, nil, errors.Wrap(err, "failed view client stream command")
 	}
 	if err := scc.Send(sc); err != nil {
+		err = sendFailure(scc, err)
 		_ = scc.CloseSend()
 		_ = closer.Close()
 		return nil, nil, errors.Wrap(err, "failed to send signed command")
 	}
 	return closer, scc, nil
+}
+
+// sendFailure returns why sending the command on scc failed with err. A node that ends the
+// stream while the command is sent fails the send without saying why; its reason is the
+// status that the next receive returns.
+func sendFailure(scc viewservicepb.ViewService_StreamCommandClient, err error) error {
+	if _, ok := status.FromError(err); ok {
+		return err
+	}
+	if _, recvErr := scc.Recv(); recvErr != nil {
+		if _, ok := status.FromError(recvErr); ok {
+			return recvErr
+		}
+	}
+	return err
 }
 
 // CreateSignedCommand wraps payload, a *viewservicepb.Command_CallView, in a command whose

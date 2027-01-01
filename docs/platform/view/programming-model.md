@@ -484,7 +484,9 @@ defer cancel()
 res, err := c.CallView(ctx, "init", []byte("bob"))
 ```
 
-The context bounds the call: once it ends, `CallView` returns its error.
+The context bounds the call: once it ends, `CallView` returns an error that
+matches the context's error with `errors.Is` and has its gRPC status
+(`status.Code` returns `Canceled` or `DeadlineExceeded`), over gRPC and HTTP.
 `StreamCallView(ctx, fid, input)` opens a stream to the view instead, and its
 context bounds the whole stream, so keep it alive until the stream's `Result`
 returns.

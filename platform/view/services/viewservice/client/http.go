@@ -116,18 +116,17 @@ func newHTTPTransport(cc *grpcconn.ConnectionConfig) (*httpTransport, error) {
 // Open returns t itself: the HTTP client pools connections, so there is nothing to release.
 // Every request t sends is bounded by the context of its call.
 func (t *httpTransport) Open(ctx context.Context) (viewservicepb.ViewServiceClient, io.Closer, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, nil, status.FromContextError(err).Err()
+	if err := contextErr(ctx); err != nil {
+		return nil, nil, err
 	}
 	return t, io.NopCloser(nil), nil
 }
 
 func (t *httpTransport) Certificate() *tls.Certificate { return t.cert }
 
-// ProcessCommand posts sc to the view service. A call whose ctx ends fails with the gRPC
-// status of ctx, as a gRPC call does. A 503 answer (a draining or busy node) becomes a gRPC
-// Unavailable status and a 409 answer (a view the node's shutdown cancelled) an Aborted one,
-// as the gRPC transport would report them.
+// ProcessCommand posts sc to the view service. An answer other than 200 becomes the gRPC
+// status the gRPC transport would report (see httpCode), and so does a response larger than
+// t.maxRecvMsgSize.
 func (t *httpTransport) ProcessCommand(ctx context.Context, sc *viewservicepb.SignedCommand, _ ...grpc.CallOption) (*viewservicepb.SignedCommandResponse, error) {
 	body, err := protojson.Marshal(sc)
 	if err != nil {
@@ -140,29 +139,19 @@ func (t *httpTransport) ProcessCommand(ctx context.Context, sc *viewservicepb.Si
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := t.client.Do(req)
 	if err != nil {
-		if ctx.Err() != nil {
-			return nil, status.FromContextError(ctx.Err()).Err()
-		}
-		return nil, errors.Wrapf(err, "failed calling [%s]", req.URL)
+		return nil, orContextErr(ctx, errors.Wrapf(err, "failed calling [%s]", req.URL))
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBody))
-		err := errors.Errorf("view service at [%s] answered [%s]: %s", req.URL, resp.Status, bytes.TrimSpace(msg))
-		switch resp.StatusCode {
-		case http.StatusServiceUnavailable:
-			return nil, status.Error(codes.Unavailable, err.Error())
-		case http.StatusConflict:
-			return nil, status.Error(codes.Aborted, err.Error())
-		}
-		return nil, err
+		return nil, status.Errorf(httpCode(resp.StatusCode), "view service at [%s] answered [%s]: %s", req.URL, resp.Status, bytes.TrimSpace(msg))
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, int64(t.maxRecvMsgSize)+1))
 	if err != nil {
-		return nil, errors.Wrap(err, "failed reading response")
+		return nil, orContextErr(ctx, errors.Wrap(err, "failed reading response"))
 	}
 	if len(raw) > t.maxRecvMsgSize {
-		return nil, errors.Errorf("response larger than [%d] bytes", t.maxRecvMsgSize)
+		return nil, status.Errorf(codes.ResourceExhausted, "response larger than [%d] bytes", t.maxRecvMsgSize)
 	}
 	scr := &viewservicepb.SignedCommandResponse{}
 	if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(raw, scr); err != nil {
@@ -171,13 +160,26 @@ func (t *httpTransport) ProcessCommand(ctx context.Context, sc *viewservicepb.Si
 	return scr, nil
 }
 
+// httpCode returns the gRPC code of a non-200 answer of the view service: 503 is a draining or
+// busy node, 409 a view the node's shutdown cancelled, and 413 a command larger than the node
+// accepts.
+func httpCode(statusCode int) codes.Code {
+	switch statusCode {
+	case http.StatusServiceUnavailable:
+		return codes.Unavailable
+	case http.StatusConflict:
+		return codes.Aborted
+	case http.StatusRequestEntityTooLarge:
+		return codes.ResourceExhausted
+	default:
+		return codes.Unknown
+	}
+}
+
 func (t *httpTransport) StreamCommand(ctx context.Context, _ ...grpc.CallOption) (viewservicepb.ViewService_StreamCommandClient, error) {
 	conn, _, err := webclient.OpenWSClientConn(ctx, t.wsURL+viewservicepb.StreamCommandHTTPPath, t.tlsConfig, int64(t.maxRecvMsgSize))
 	if err != nil {
-		if ctx.Err() != nil {
-			return nil, status.FromContextError(ctx.Err()).Err()
-		}
-		return nil, errors.Wrap(err, "failed opening view service stream")
+		return nil, orContextErr(ctx, errors.Wrap(err, "failed opening view service stream"))
 	}
 	// ctx bounds the stream, as it does a gRPC stream: once it ends, the connection closes.
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
@@ -194,16 +196,7 @@ type wsCommandClient struct {
 }
 
 func (c *wsCommandClient) Send(m *viewservicepb.SignedCommand) error {
-	return c.ctxErr(wsproto.Write(c.conn, m))
-}
-
-// ctxErr returns err, or the gRPC status of the stream's context once that has ended, as
-// a gRPC stream reports it.
-func (c *wsCommandClient) ctxErr(err error) error {
-	if err != nil && c.ctx.Err() != nil {
-		return status.FromContextError(c.ctx.Err()).Err()
-	}
-	return err
+	return orContextErr(c.ctx, wsproto.Write(c.conn, m))
 }
 
 func (c *wsCommandClient) Recv() (*viewservicepb.SignedCommandResponse, error) {
@@ -214,22 +207,33 @@ func (c *wsCommandClient) Recv() (*viewservicepb.SignedCommandResponse, error) {
 	return m, nil
 }
 
-// read reads m from the stream. A close by a node that drains or is busy (code 1013) becomes a gRPC
-// Unavailable status, and a close naming a view the node's shutdown cancelled an Aborted one,
-// as the gRPC transport reports them.
+// read reads m from the stream. A close by the node that reports a failure becomes the gRPC status
+// the gRPC transport would report: Unavailable for a node that drains or is busy (code 1013),
+// ResourceExhausted for a message larger than the node accepts (1009), Aborted for a view the
+// node's shutdown cancelled and Unknown for any other failure of the view service (both 1011).
+// So does a message larger than the connection's read limit.
 func (c *wsCommandClient) read(m proto.Message) error {
 	err := wsproto.Read(c.conn, m)
+	if errors.Is(err, io.EOF) {
+		return err
+	}
+	if errors.Is(err, websocket.ErrReadLimit) {
+		return status.Error(codes.ResourceExhausted, err.Error())
+	}
 	var ce *websocket.CloseError
-	if !errors.As(err, &ce) {
-		return c.ctxErr(err)
+	if errors.As(err, &ce) {
+		switch {
+		case ce.Code == websocket.CloseTryAgainLater:
+			return status.Error(codes.Unavailable, ce.Text)
+		case ce.Code == websocket.CloseMessageTooBig:
+			return status.Error(codes.ResourceExhausted, cmp.Or(ce.Text, "message larger than the node accepts"))
+		case ce.Code == websocket.CloseInternalServerErr && ce.Text == viewservicepb.AbortedByShutdownMessage:
+			return status.Error(codes.Aborted, ce.Text)
+		case ce.Code == websocket.CloseInternalServerErr:
+			return status.Error(codes.Unknown, ce.Text)
+		}
 	}
-	switch {
-	case ce.Code == websocket.CloseTryAgainLater:
-		return status.Error(codes.Unavailable, ce.Text)
-	case ce.Code == websocket.CloseInternalServerErr && ce.Text == viewservicepb.AbortedByShutdownMessage:
-		return status.Error(codes.Aborted, ce.Text)
-	}
-	return err
+	return orContextErr(c.ctx, err)
 }
 
 func (c *wsCommandClient) SendMsg(m any) error {
@@ -237,7 +241,7 @@ func (c *wsCommandClient) SendMsg(m any) error {
 	if !ok {
 		return errors.Errorf("cannot send [%T]: not a protobuf message", m)
 	}
-	return c.ctxErr(wsproto.Write(c.conn, pm))
+	return orContextErr(c.ctx, wsproto.Write(c.conn, pm))
 }
 
 func (c *wsCommandClient) RecvMsg(m any) error {
