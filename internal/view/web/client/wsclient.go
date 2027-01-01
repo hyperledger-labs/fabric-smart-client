@@ -11,6 +11,7 @@ package client
 import (
 	"context"
 	"crypto/tls"
+	"net"
 	"net/http"
 	"time"
 
@@ -32,11 +33,28 @@ func OpenWSClientConn(ctx context.Context, url string, config *tls.Config, readL
 	if readLimit <= 0 {
 		readLimit = maxMessageSize
 	}
+	// The dialer applies only the deadline of ctx to the handshakes, so close the connection
+	// when ctx is cancelled during them.
+	stop := func() bool { return true }
 	dialer := &websocket.Dialer{
 		TLSClientConfig:  config,
 		HandshakeTimeout: DefaultHandshakeTimeout,
+		NetDialContext: func(dialCtx context.Context, network, addr string) (net.Conn, error) {
+			conn, err := (&net.Dialer{}).DialContext(dialCtx, network, addr)
+			if err != nil {
+				return nil, err
+			}
+			stop = context.AfterFunc(ctx, func() { _ = conn.Close() })
+			return conn, nil
+		},
 	}
 	ws, resp, err := dialer.DialContext(ctx, url, nil)
+	if !stop() && ctx.Err() != nil {
+		if ws != nil {
+			_ = ws.Close()
+		}
+		err = ctx.Err()
+	}
 	if err != nil {
 		return nil, nil, errors.Wrapf(err, "failed to establish websocket connection to [%s]", url)
 	}

@@ -118,9 +118,14 @@ type failView struct{}
 
 func (failView) Call(view.Context) (any, error) { return nil, errors.New("view says no") }
 
-type slowView struct{}
+// slowView runs until its context ends. It reports that it runs on started, unless that is full.
+type slowView struct{ started chan<- struct{} }
 
-func (slowView) Call(ctx view.Context) (any, error) {
+func (v slowView) Call(ctx view.Context) (any, error) {
+	select {
+	case v.started <- struct{}{}:
+	default:
+	}
 	<-ctx.Context().Done()
 	return nil, ctx.Context().Err()
 }
@@ -151,6 +156,8 @@ type node struct {
 	grpcAddr, httpAddr string
 	allowed            *ecdsaID
 	clientTLS          grpcconn.SecureOptions
+	// cancellable receives a value when the view "cancellable" starts.
+	cancellable <-chan struct{}
 }
 
 func newNode(t *testing.T, serverTLS grpcconn.SecureOptions) *node {
@@ -168,6 +175,8 @@ func newNode(t *testing.T, serverTLS grpcconn.SecureOptions) *node {
 	require.NoError(t, registry.RegisterFactory("echo", factory(func(in []byte) view.View { return echoView{in: in} })))
 	require.NoError(t, registry.RegisterFactory("fail", factory(func([]byte) view.View { return failView{} })))
 	require.NoError(t, registry.RegisterFactory("slow", factory(func([]byte) view.View { return slowView{} })))
+	cancellable := make(chan struct{}, 1)
+	require.NoError(t, registry.RegisterFactory("cancellable", factory(func([]byte) view.View { return slowView{started: cancellable} })))
 	require.NoError(t, registry.RegisterFactory("chat", factory(func([]byte) view.View { return chatView{} })))
 
 	marshaller, err := server.NewResponseMarshaler(idp, k)
@@ -198,7 +207,7 @@ func newNode(t *testing.T, serverTLS grpcconn.SecureOptions) *node {
 	t.Cleanup(hs.Close)
 	httpAddr := strings.TrimPrefix(strings.TrimPrefix(hs.URL, "https://"), "http://")
 
-	return &node{grpcAddr: gs.Address(), httpAddr: httpAddr, allowed: allowed}
+	return &node{grpcAddr: gs.Address(), httpAddr: httpAddr, allowed: allowed, cancellable: cancellable}
 }
 
 func (n *node) client(t *testing.T, transport client.TransportType, id view.SerializableSigner) *client.Client {
@@ -281,8 +290,14 @@ func TestTransportParity(t *testing.T) {
 		"call cancelled while the view runs": func(c *client.Client) outcome {
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
-			time.AfterFunc(100*time.Millisecond, cancel)
-			return outcomeOf(c.CallView(ctx, "slow", nil))
+			go func() {
+				select {
+				case <-n.cancellable:
+					cancel()
+				case <-ctx.Done():
+				}
+			}()
+			return outcomeOf(c.CallView(ctx, "cancellable", nil))
 		},
 		// The view waits for a message that never comes; cancelling ctx ends the stream.
 		"cancelled stream": func(c *client.Client) outcome {
@@ -342,6 +357,208 @@ func TestCancelledCallDoesNotDial(t *testing.T) {
 	cancel()
 	_, err = c.CallView(ctx, "echo", nil)
 	require.Equal(t, codes.Canceled, status.Code(err))
+}
+
+// stubService is a view service that answers every command with process.
+type stubService struct {
+	viewservicepb.UnimplementedViewServiceServer
+	process func(ctx context.Context) (*viewservicepb.SignedCommandResponse, error)
+}
+
+func (s stubService) ProcessCommand(ctx context.Context, _ *viewservicepb.SignedCommand) (*viewservicepb.SignedCommandResponse, error) {
+	return s.process(ctx)
+}
+
+func (s stubService) StreamCommand(stream viewservicepb.ViewService_StreamCommandServer) error {
+	if err := stream.RecvMsg(&viewservicepb.SignedCommand{}); err != nil {
+		return err
+	}
+	scr, err := s.process(stream.Context())
+	if err != nil {
+		return err
+	}
+	return stream.Send(scr)
+}
+
+// stubMsgSize is the largest message that the servers and clients of newStubNode receive.
+const stubMsgSize = 2048
+
+// newStubNode serves svc on both transports and returns a client factory for it.
+func newStubNode(t *testing.T, svc stubService) func(client.TransportType) *client.Client {
+	t.Helper()
+	gs, err := grpcconn.NewServer("127.0.0.1:0", grpcconn.ServerConfig{MaxRecvMsgSize: stubMsgSize})
+	require.NoError(t, err)
+	viewservicepb.RegisterViewServiceServer(gs.Server(), svc)
+	go func() { _ = gs.Start() }()
+	t.Cleanup(func() { _ = gs.Stop(context.Background()) })
+
+	mux := http.NewServeMux()
+	mux.Handle(viewservicepb.ProcessCommandHTTPPath, web.NewProcessCommandHandler(svc, stubMsgSize, time.Minute))
+	mux.Handle(viewservicepb.StreamCommandHTTPPath, web.NewStreamCommandHandler(svc, stubMsgSize))
+	hs := httptest.NewServer(mux)
+	t.Cleanup(hs.Close)
+
+	return stubClients(t, map[client.TransportType]string{
+		client.TransportGRPC: gs.Address(),
+		client.TransportHTTP: strings.TrimPrefix(hs.URL, "http://"),
+	})
+}
+
+// stubClients returns a factory of clients for the address of each transport.
+func stubClients(t *testing.T, addrs map[client.TransportType]string) func(client.TransportType) *client.Client {
+	t.Helper()
+	id := newID(t, "client")
+	return func(tr client.TransportType) *client.Client {
+		c, err := client.NewClient(&client.Config{ConnectionConfig: &grpcconn.ConnectionConfig{
+			Address: addrs[tr], ConnectionTimeout: time.Minute, MaxRecvMsgSize: stubMsgSize,
+		}, Transport: tr}, id, noop.NewTracerProvider())
+		require.NoError(t, err)
+		return c
+	}
+}
+
+// A call whose context ends fails, over gRPC and over HTTP and wherever it then is, with an
+// error that matches the context's error and has its gRPC status.
+func TestContextErrorParity(t *testing.T) {
+	t.Parallel()
+	running := newStubNode(t, stubService{process: func(ctx context.Context) (*viewservicepb.SignedCommandResponse, error) {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}})
+	// A listener nobody serves: the gRPC dial, the HTTP response and the WebSocket handshake
+	// wait forever.
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = l.Close() })
+	stalled := stubClients(t, map[client.TransportType]string{
+		client.TransportGRPC: l.Addr().String(),
+		client.TransportHTTP: l.Addr().String(),
+	})
+
+	call := func(ctx context.Context, c *client.Client) error {
+		_, err := c.CallView(ctx, "v", nil)
+		return err
+	}
+	open := func(ctx context.Context, c *client.Client) error {
+		_, err := c.StreamCallView(ctx, "v", nil)
+		return err
+	}
+	// onStream opens a stream and returns the error of use, which outlasts ctx.
+	onStream := func(use func(context.Context, *client.Stream) error) func(context.Context, *client.Client) error {
+		return func(ctx context.Context, c *client.Client) error {
+			s, err := c.StreamCallView(ctx, "v", nil)
+			if err != nil {
+				return err
+			}
+			return use(ctx, s)
+		}
+	}
+	calls := map[string]struct {
+		clients func(client.TransportType) *client.Client
+		call    func(context.Context, *client.Client) error
+	}{
+		"call while connecting":   {stalled, call},
+		"stream while connecting": {stalled, open},
+		"call while running":      {running, call},
+		"stream receive": {running, onStream(func(_ context.Context, s *client.Stream) error {
+			var got string
+			return s.Recv(&got)
+		})},
+		"stream result": {running, onStream(func(_ context.Context, s *client.Stream) error {
+			_, err := s.Result()
+			return err
+		})},
+		"stream send": {running, onStream(func(ctx context.Context, s *client.Stream) error {
+			<-ctx.Done()
+			// The transport closes the stream shortly after ctx ends; until then a send succeeds.
+			for {
+				if err := s.Send("late"); err != nil {
+					return err
+				}
+				time.Sleep(time.Millisecond)
+			}
+		})},
+	}
+	const wait = 200 * time.Millisecond
+	ends := map[string]struct {
+		ctx  func(context.Context) (context.Context, context.CancelFunc)
+		err  error
+		code codes.Code
+	}{
+		"already cancelled": {func(ctx context.Context) (context.Context, context.CancelFunc) {
+			ctx, cancel := context.WithCancel(ctx)
+			cancel()
+			return ctx, cancel
+		}, context.Canceled, codes.Canceled},
+		"cancelled": {func(ctx context.Context) (context.Context, context.CancelFunc) {
+			ctx, cancel := context.WithCancel(ctx)
+			time.AfterFunc(wait, cancel)
+			return ctx, cancel
+		}, context.Canceled, codes.Canceled},
+		"deadline": {func(ctx context.Context) (context.Context, context.CancelFunc) {
+			return context.WithTimeout(ctx, wait)
+		}, context.DeadlineExceeded, codes.DeadlineExceeded},
+	}
+	for callName, tc := range calls {
+		for endName, end := range ends {
+			for _, tr := range transports {
+				t.Run(callName+"/"+endName+"/"+string(tr), func(t *testing.T) {
+					t.Parallel()
+					ctx, cancel := end.ctx(t.Context())
+					defer cancel()
+					start := time.Now()
+					err := tc.call(ctx, tc.clients(tr))
+					require.Less(t, time.Since(start), 10*time.Second, "the call outlasts its context")
+					require.ErrorIs(t, err, end.err)
+					require.Equal(t, end.code, status.Code(err), "%v", err)
+				})
+			}
+		}
+	}
+}
+
+// A view service that fails without a response, and a message too large for its receiver, give
+// the same gRPC status over gRPC and over HTTP.
+func TestFailureStatusParity(t *testing.T) {
+	t.Parallel()
+	answer := func(scr *viewservicepb.SignedCommandResponse, err error) stubService {
+		return stubService{process: func(context.Context) (*viewservicepb.SignedCommandResponse, error) { return scr, err }}
+	}
+	large := make([]byte, 2*stubMsgSize)
+	// A node stops reading a command this large before the client has sent all of it.
+	huge := make([]byte, 1<<20)
+	for name, tc := range map[string]struct {
+		svc   stubService
+		input []byte
+		want  codes.Code
+	}{
+		"service fails":         {answer(nil, errors.New("boom")), nil, codes.Unknown},
+		"command too large":     {answer(&viewservicepb.SignedCommandResponse{}, nil), large, codes.ResourceExhausted},
+		"command far too large": {answer(&viewservicepb.SignedCommandResponse{}, nil), huge, codes.ResourceExhausted},
+		"response too large":    {answer(&viewservicepb.SignedCommandResponse{Response: large}, nil), nil, codes.ResourceExhausted},
+	} {
+		clients := newStubNode(t, tc.svc)
+		for _, tr := range transports {
+			t.Run(name+"/"+string(tr), func(t *testing.T) {
+				t.Parallel()
+				check := func(err error) {
+					t.Helper()
+					st, ok := status.FromError(err)
+					require.True(t, ok, "no gRPC status: %v", err)
+					require.Equal(t, tc.want, st.Code(), "%v", err)
+				}
+				_, err := clients(tr).CallView(t.Context(), "v", tc.input)
+				check(err)
+				// A node may refuse the command while the client still sends it, so opening the
+				// stream may fail already.
+				s, err := clients(tr).StreamCallView(t.Context(), "v", tc.input)
+				if err == nil {
+					_, err = s.Result()
+				}
+				check(err)
+			})
+		}
+	}
 }
 
 // A command accepted on one transport is a replay on the other.

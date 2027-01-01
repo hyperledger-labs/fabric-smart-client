@@ -11,8 +11,6 @@ import (
 	"crypto/tls"
 	"io"
 
-	"google.golang.org/grpc/status"
-
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/viewservicepb"
@@ -21,9 +19,16 @@ import (
 // Transport carries signed view commands to a node's view service. The Client builds, signs
 // and checks every command and response itself; a transport only moves the messages, so
 // every transport gives the same results and errors.
+//
+// A call fails once its ctx ends, unless the node has answered it before. The error then wraps
+// that of ctx and carries its gRPC status: errors.Is matches context.Canceled or
+// context.DeadlineExceeded, and status.Code returns the code of the same name.
+// status.Code also returns Unavailable for a node that drains or is busy, Aborted for a view the
+// node's shutdown cancelled, ResourceExhausted for a message larger than the receiver
+// accepts, and Unknown for a view service that fails without a response.
 type Transport interface {
 	// Open returns a view service client and a closer that releases what Open acquired.
-	// It fails with the gRPC status of ctx (Canceled or DeadlineExceeded) if ctx has ended.
+	// It fails as a call does if ctx has ended.
 	Open(ctx context.Context) (viewservicepb.ViewServiceClient, io.Closer, error)
 	// Certificate returns the client TLS certificate the transport presents, or nil or an empty
 	// certificate when it presents none. Commands name its hash, which the view service checks
@@ -50,17 +55,22 @@ type grpcTransport struct {
 // Open dials the node. The dial waits for the connection until ctx ends or the connection
 // timeout passes, whichever comes first.
 func (t *grpcTransport) Open(ctx context.Context) (viewservicepb.ViewServiceClient, io.Closer, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, nil, status.FromContextError(err).Err()
+	if err := contextErr(ctx); err != nil {
+		return nil, nil, err
 	}
 	conn, err := t.client.NewConnection(ctx, t.address)
 	if err != nil {
 		if conn != nil {
 			_ = conn.Close()
 		}
-		return nil, nil, errors.Wrapf(err, "failed creating connection to [%s]", t.address)
+		err = errors.Wrapf(err, "failed creating connection to [%s]", t.address)
+		if ctxErr := contextErr(ctx); ctxErr != nil {
+			// Keep err: it names a failed TLS handshake, which the dial retries until ctx ends.
+			return nil, nil, errors.Join(ctxErr, err)
+		}
+		return nil, nil, err
 	}
-	return viewservicepb.NewViewServiceClient(conn), conn, nil
+	return grpcClient{ViewServiceClient: viewservicepb.NewViewServiceClient(conn)}, conn, nil
 }
 
 func (t *grpcTransport) Certificate() *tls.Certificate {

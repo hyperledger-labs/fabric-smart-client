@@ -31,7 +31,7 @@ func (s statusStream) StreamCommand(viewservicepb.ViewService_StreamCommandServe
 
 // A stream a draining node refuses, or whose view its shutdown cancelled, reaches the client as
 // the gRPC status the gRPC transport would report, so the client can tell "retry elsewhere" from
-// "check the outcome". Other server errors keep their WebSocket close error.
+// "check the outcome". Other server errors are an Unknown status.
 func TestWSCommandClientMapsDrainStatuses(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -53,7 +53,9 @@ func TestWSCommandClientMapsDrainStatuses(t *testing.T) {
 			require.NoError(t, err)
 			_, err = scc.Recv()
 			require.Error(t, err)
-			require.Equal(t, tc.want, status.Code(err), "%v", err)
+			st, ok := status.FromError(err)
+			require.True(t, ok, "%v", err)
+			require.Equal(t, tc.want, st.Code(), "%v", err)
 			_ = scc.CloseSend()
 		})
 	}

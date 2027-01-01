@@ -106,6 +106,29 @@ func TestOpenWSClientConn_Deadline(t *testing.T) {
 	assert.Less(t, elapsed, 2*time.Second)
 }
 
+// Verifies that cancelling the context ends a handshake that the server never completes,
+// rather than leaving it to the handshake timeout.
+func TestOpenWSClientConn_Cancelled_During_Handshake(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		// The request has arrived, so the client now waits for the response.
+		cancel()
+		<-release
+	}))
+	defer server.Close()
+	defer close(release)
+
+	start := time.Now()
+	conn, _, err := OpenWSClientConn(ctx, toWsURL(server.URL, ""), nil, 0)
+	require.ErrorIs(t, err, context.Canceled)
+	require.Nil(t, conn)
+	assert.Less(t, time.Since(start), DefaultHandshakeTimeout/2)
+}
+
 // Verifies that OpenWSClientConn returns an error immediately when called with a cancelled context.
 func TestOpenWSClientConn_Cancelled(t *testing.T) {
 	t.Parallel()

@@ -62,6 +62,13 @@ Other statuses mean no command reached the view service:
 | `500`  | the view service returned an error instead of a response; the body does not carry it                                                                                                                                                                                                                                   |
 | `503`  | the node drains before it stops, or already runs `fsc.view.remote.maxConcurrentRequests` commands (gRPC `Unavailable`); the command did not run, so retry later or on another replica ([shutdown.md](shutdown.md)). The body tells them apart: `node is draining` or `node is busy: too many concurrent view requests` |
 
+The Go client reports these statuses as the gRPC status the gRPC transport
+gives: `Aborted` for `409`, `ResourceExhausted` for `413`, `Unavailable` for
+`503` and `Unknown` for any other. A response larger than the client accepts is
+`ResourceExhausted` too. When the context of a call ends, the error matches the
+context's error with `errors.Is` and has the gRPC status `Canceled` or
+`DeadlineExceeded`.
+
 ## Streams
 
 A stream is a WebSocket whose text frames carry the messages of the gRPC stream,
@@ -78,10 +85,12 @@ the server closes with code 1011, or with code 1013 (try again later) when the
 node drains before it stops or is busy
 (`fsc.view.remote.maxConcurrentRequests`); a view the node's shutdown cancelled
 closes with 1011 and a reason that says so ([shutdown.md](shutdown.md)). A frame
-larger than `fsc.web.maxRecvMsgSize` (100 MiB when unset) ends the stream.
-The Go client closes the connection without a close frame once the context of
-the stream ends, and reports a gRPC `Canceled` or `DeadlineExceeded` status, as
-over gRPC.
+larger than `fsc.web.maxRecvMsgSize` (100 MiB when unset) ends the stream with
+code 1009. The Go client reports 1013 as the gRPC status `Unavailable`, 1009 as
+`ResourceExhausted`, and 1011 as `Aborted` for a view the node's shutdown
+cancelled and as `Unknown` otherwise. It closes the connection without a close
+frame once the context of the stream ends, and reports the context's error as
+for a call (see [Errors](#errors)).
 Browsers may open a stream only from the listener's own origin.
 
 ## Configuration
